@@ -60,6 +60,10 @@
   </div>
 
   <div class="panel todayBar" id="todayBar"></div>
+  <h2 class="secTitle">🎙️ Latest Podcasts <button class="linkbtn" onclick="go('listen')">View all →</button></h2>
+  <div class="shelf circleShelf" id="latestCircles"></div>
+  <h2 class="secTitle">✨ Shortcuts</h2>
+  <div class="shortcutsGrid" id="shortcutsGrid"></div>
   <div class="quickRow clutter" id="quickActions"></div>
 
   <h2 class="secTitle">▶️ Continue — जहाँ छोड़ा था <button class="linkbtn" onclick="go('library')">सभी देखें →</button></h2>
@@ -154,6 +158,7 @@
 <!-- ============ LIBRARY ============ -->
 <section class="view" id="view-library">
   <div class="pageHead"><h1>🗂️ My Library — मेरी लाइब्रेरी</h1><p>Wishlist • To-Read • To-Listen • Uploaded PDFs • Saved Articles • मेरे Notes — सब एक जगह, सब checklist के साथ</p></div>
+  <div id="favBox"></div>
   <div class="tabs" id="libTabs">
     <button data-lib="continue" class="on" onclick="setLibTab('continue')">▶️ Continue</button>
     <button data-lib="uploaded" onclick="setLibTab('uploaded')">⬆️ Uploaded</button>
@@ -183,7 +188,8 @@
 
 <!-- ============ HIGHLIGHTS ============ -->
 <section class="view" id="view-highlights">
-  <div class="pageHead"><h1>⭐ Highlights & Quote Studio</h1><p>पसंदीदा lines save करो • Dictionary देखो • सुंदर Quote Image बनाकर WhatsApp/Instagram पर share करो</p></div>
+  <div class="pageHead nbHead"><h1>Notebook</h1><p>Save the <em>words</em> that move you — highlights, dictionary शब्द और quotes, हमेशा के लिए।</p></div>
+  <div id="hlChips" class="rowbtns" style="margin:0 0 6px"></div>
   <div class="duoGrid">
     <div class="panel"><h3>🖼️ Quote Image Studio</h3><div id="quotePreview"></div>
       <label>Template <select id="quoteTpl" onchange="drawQuote()"></select></label>
@@ -309,11 +315,20 @@
 </div>
 <div id="playerExpand" class="sheet">
   <button class="closeX" onclick="togglePlayerExpand(false)">✕</button>
+  <div class="npTabs"><button id="npTabMain" class="on" onclick="npTab('main')">Now Playing</button><button id="npTabDetails" onclick="npTab('details')">Details</button><button id="npTabQueue" onclick="npTab('queue')">Queue</button></div>
   <div class="expandCover" id="expCover">🎧</div><h2 id="expTitle"></h2><p id="expSub" class="muted"></p>
   <div class="seekWrap wide"><span id="expCur">0:00</span><input type="range" id="seekBar2" min="0" max="1000" value="0" oninput="seekTo(this.value)"><span id="expDur">0:00</span></div>
   <div class="expCtrls">
-    <button onclick="prevTrack()">⏮</button><button onclick="seekBy(-30)" title="30 sec peeche">↺30</button><button class="playHuge" onclick="togglePlay()" id="playBtn2">▶</button><button onclick="seekBy(30)" title="30 sec aage">↻30</button><button onclick="nextTrack()">⏭</button>
+    <button onclick="prevTrack()">⏮</button><button onclick="seekBy(-20)" title="20 sec peeche">↺20</button><button class="playHuge" onclick="togglePlay()" id="playBtn2">▶</button><button onclick="seekBy(20)" title="20 sec aage">↻20</button><button onclick="nextTrack()">⏭</button>
   </div>
+  <div class="npToolbar">
+    <button id="npSleepBtn" onclick="cycleSleep()">🌙 Sleep</button>
+    <button id="npSpeedBtn" onclick="cycleSpeed()">⏩ 1×</button>
+    <button onclick="downloadCurrent()">⬇ Download</button>
+    <button onclick="addCurrentToListen()">❤️ Listen Later</button>
+    <button onclick="npTab('details')">⋯ Details</button>
+  </div>
+  <div id="npDetails" class="hidden" style="text-align:left;max-width:660px;margin:0 auto;padding:0 4px"></div>
   <div class="ctrlGrid">
     <label>Speed <select id="speedSel" onchange="setSpeed(this.value)"><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select></label>
     <label>🌙 Sleep Timer <select id="sleepSel" onchange="setSleep(this.value)"><option value="0">Off</option><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">60 min</option></select></label>
@@ -321,7 +336,7 @@
     <button class="pillbtn" onclick="downloadCurrent()">⬇️ Download MP3</button>
     <button class="pillbtn" onclick="addCurrentToListen()">🎧 To-Listen में डालें</button>
   </div>
-  <h3>🎵 Queue / Playlist</h3><div id="expQueue"></div>
+  <h3 id="expQueueHead">🎵 Queue / Playlist</h3><div id="expQueue"></div>
 </div>
 
 <!-- ===== READER ===== -->
@@ -371,9 +386,7 @@
     <div class="flipZone left" onclick="flipPage(-1)"></div><div class="flipZone right" onclick="flipPage(1)"></div>
   </div>
   <div id="selToolbar" class="hidden">
-    <button onclick="selAction('highlight')">🖍️ Highlight</button><button onclick="selAction('quote')">⭐ Save Quote</button>
-    <button onclick="selAction('copy')">📋 Copy</button><button onclick="selAction('dict')">📖 Dictionary</button>
-    <button onclick="selAction('note')">✍️ Note</button><button onclick="selAction('share')">🖼️ Quote Image</button>
+    <button onclick="selAction('highlight')"><span class="selDot"></span><small>Highlight</small></button><button onclick="selAction('dict')">🔍<small>Look up</small></button><button onclick="selAction('note')">✏️<small>Note</small></button><button onclick="selAction('copy')">⧉<small>Copy</small></button><button onclick="selAction('quote')">⭐<small>Save</small></button><button onclick="selAction('share')">↗<small>Share</small></button>
   </div>
   <div id="dictCard" class="hidden"></div>
   <div class="readerBottom">

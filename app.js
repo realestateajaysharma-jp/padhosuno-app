@@ -79,7 +79,7 @@ function renderHome(){
  csEl.innerHTML=cRows||`<div class="empty" style="padding:16px"><div class="big">📭</div>अभी कुछ नहीं — कोई किताब खोलकर पढ़ना शुरू करें, progress यहाँ अपने-आप save होगा।<br><button class="pillbtn accent" style="margin-top:10px" onclick="go('books')">पहली किताब चुनें →</button></div>`;
  $("#trendingBooks").innerHTML=[...BOOKS].sort((a,b)=>b.rating-a.rating).slice(0,12).map(bookCard).join("");
  const pod=ALLPODS()[new Date().getDate()%ALLPODS().length];
- $("#trendingPods").innerHTML=ALLPODS().slice(0,10).map(podCard).join("");renderNewEps();renderTopFree();
+ $("#trendingPods").innerHTML=ALLPODS().slice(0,10).map(podCard).join("");renderNewEps();renderTopFree();renderLatestCircles();renderShortcuts();
  const dohe=[["“बुरा जो देखन मैं चला, बुरा न मिलिया कोय।\nजो दिल खोजा आपना, मुझसे बुरा न कोय॥”","कबीर दास"],["“रहिमन धागा प्रेम का, मत तोड़ो चटकाय।\nटूटे से फिर ना जुरे, जुरे गाँठ पड़ि जाय॥”","रहीम"],["“तुलसी मीठे वचन ते, सुख उपजत चहुँ ओर।\nवशीकरण इक मंत्र है, तजि दे वचन कठोर॥”","तुलसीदास"]];
  const di=new Date().getDate()%dohe.length;window._dohe=dohe;const d=dohe[di];
  $("#dohaPanel").innerHTML=`<span class="kicker">🕊️ आज का दोहा</span><p style="font-family:'Noto Serif Devanagari',serif;font-size:19px;line-height:1.7;white-space:pre-line">${esc(d[0])}</p><p class="muted">— ${d[1]}</p><button class="pillbtn" onclick="saveDohaIdx(${di})">⭐ Save करें</button> <button class="pillbtn" onclick="quoteDohaIdx(${di})">🖼️ Quote बनाएँ</button>`;
@@ -185,6 +185,7 @@ function rowBook(id,extra=""){const b=getBook(id);if(!b)return "";const p=prog(i
  <button class="miniBtn play" onclick="openBook('${id}')">▶</button><button class="miniBtn" onclick="openBook('${id}',true)">🎧</button><button class="miniBtn" onclick="removeFromAllLists('${id}')">🗑</button></div>`}
 function removeFromAllLists(id){Object.keys(S.lists).forEach(k=>S.lists[k]=S.lists[k].filter(x=>x!==id));if(myBook(id))S.myBooks=S.myBooks.filter(b=>b.id!==id);save();refreshAll();toast("हटा दिया गया")}
 function renderLib(){
+ renderFavorites();
  const c=$("#libContent");let html="";
  const _lc=$("#libCounts");if(_lc){const comp=Object.keys(S.progress).filter(k=>currentStatus(k)==="completed").length+S.lists.done.filter(id=>!S.progress[id]).length;const pend=S.lists.toread.length;const readg=Object.keys(S.progress).filter(k=>currentStatus(k)==="reading").length;const epDone=Object.keys(S.epDone||{}).length;
  _lc.innerHTML=`<div class="statGrid" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))"><div class="statCard"><b>${comp}</b>✅ Completed Books</div><div class="statCard"><b>${pend}</b>⏳ Pending (To-Read)</div><div class="statCard"><b>${readg}</b>📖 Reading Now</div><div class="statCard"><b>${epDone}</b>🎧 Completed Episodes</div></div>`}
@@ -237,10 +238,17 @@ function saveHighlight(text,src,srcId){if(!text)return;if(S.highlights.some(h=>h
  S.highlights.unshift({id:"h"+Date.now()+Math.floor(Math.random()*999),text:String(text).slice(0,600),src:src||"",srcId:srcId||undefined,ts:Date.now()});save();renderHighlights();toast("⭐ Highlight save हुआ! Highlights में देखें")}
 function saveDohaIdx(i){const d=(window._dohe||[])[i];if(d)saveHighlight(d[0].replace(/[“”"]/g,""),d[1]+" — दोहा")}
 function quoteDohaIdx(i){const d=(window._dohe||[])[i];if(d){setQuote(d[0].replace(/[“”"]/g,""),d[1]);go("highlights")}}
+let hlFilter="all";
+function setHlFilter(f){hlFilter=f;renderHighlights()}
 function renderHighlights(){
  $("#hlCount").textContent="("+S.highlights.length+")";
- $("#highlightList").innerHTML=S.highlights.length?S.highlights.map(h=>`<div class="hlItem"><p>“${esc(h.text)}”</p><small class="muted">${esc(h.src)} • ${new Date(h.ts).toLocaleDateString()}</small>
- <div class="rowbtns"><button class="miniBtn" onclick="setQuote(S.highlights.find(x=>x.id==='${h.id}').text,S.highlights.find(x=>x.id==='${h.id}').src);drawQuote()">🖼️ Quote Image</button><button class="miniBtn" onclick="copyText(S.highlights.find(x=>x.id==='${h.id}').text)">📋 Copy</button><button class="miniBtn" onclick="delHighlight('${h.id}')">🗑</button></div></div>`).join(""):`<div class="empty"><div class="big">⭐</div>अभी कोई highlight नहीं।<br>Reader में कोई line select करके <b>⭐ Save Quote</b> दबाएँ।</div>`;
+ const chips=$("#hlChips");
+ if(chips)chips.innerHTML=[["all","सभी"],["quotes","Quotes"],["words","शब्द · Words"]].map(c=>`<button class="miniBtn ${hlFilter===c[0]?"on":""}" onclick="setHlFilter('${c[0]}')">${c[1]}</button>`).join("");
+ const isWord=h=>/Dictionary|शब्द/.test(h.src||"")||String(h.text||"").trim().split(/\s+/).length<=2;
+ let list=S.highlights;
+ if(hlFilter==="words")list=list.filter(isWord);else if(hlFilter==="quotes")list=list.filter(h=>!isWord(h));
+ $("#highlightList").innerHTML=list.length?list.map(h=>`<div class="hlItem"><p>“${esc(h.text)}”</p><small class="muted">${esc(h.src||"")} • ${new Date(h.ts).toLocaleDateString()}</small>
+ <div class="rowbtns"><button class="miniBtn" onclick="setQuote(S.highlights.find(x=>x.id==='${h.id}').text,S.highlights.find(x=>x.id==='${h.id}').src);drawQuote()">🖼️ Quote Image</button><button class="miniBtn" onclick="copyText(S.highlights.find(x=>x.id==='${h.id}').text)">📋 Copy</button><button class="miniBtn" onclick="delHighlight('${h.id}')">🗑</button></div></div>`).join(""):`<div class="empty"><div class="big">⭐</div>अभी कुछ नहीं ${hlFilter==="words"?"— शब्द Dictionary से save करें":hlFilter==="quotes"?"— line select करके ⭐ Save करें":"। Reader में कोई line select करके <b>⭐ Save Quote</b> दबाएँ।"}</div>`;
 }
 function delHighlight(id){S.highlights=S.highlights.filter(h=>h.id!==id);save();renderHighlights()}
 async function copyText(t){try{await navigator.clipboard.writeText(t);toast("📋 Copy हो गया!")}catch(e){toast("Copy नहीं हुआ — text select करके Ctrl+C करें")}}
@@ -406,10 +414,10 @@ async function lookupWord(raw){
  const hi=DICT_HINT[word];let meanings=[];
  if(MINI_DICT[word.toLowerCase()])meanings.push(MINI_DICT[word.toLowerCase()]);
  if(hi)meanings.push(hi);
- try{const r=await fetch("https://api.dictionaryapi.dev/api/v2/entries/en/"+encodeURIComponent(word));if(r.ok){const j=await r.json();const defs=(j[0]?.meanings||[]).flatMap(m=>m.definitions.slice(0,2).map(d=>d.definition));meanings=[...meanings,...defs]}}catch(e){}
+ try{const r=await fetch("https://api.dictionaryapi.dev/api/v2/entries/en/"+encodeURIComponent(word));if(r.ok){const j=await r.json();const defs=(j[0]?.meanings||[]).flatMap(m=>m.definitions.slice(0,2).map(d=>d.definition));meanings=[...meanings,...defs];window._dictPhon=j[0].phonetic||((j[0].phonetics||[]).find(x=>x.text)||{}).text||"";window._dictPos=(j[0].meanings&&j[0].meanings[0]&&j[0].meanings[0].partOfSpeech)||""}}catch(e){}
  if(!meanings.length)meanings=["(इस शब्द का छोटा अर्थ book में नहीं मिला — Google/Wiktionary पर search करें) Open: https://en.wiktionary.org/wiki/"+word];
  window._dictLast={word,meaning:meanings[0]||""};
- card.innerHTML=`<button class="closeX" style="position:static;float:right" onclick="document.getElementById('dictCard').classList.add('hidden')">✕</button><h3>📖 ${esc(word)}</h3>${meanings.slice(0,4).map(m=>`<p>• ${esc(m)}</p>`).join("")}<div class="rowbtns"><button class="miniBtn" onclick="saveDictWord()">⭐ Save शब्द</button><button class="miniBtn" onclick="speakWord('${esc(word)}')">🔊 सुनें</button></div>`;
+ card.innerHTML=`<button class="closeX" style="position:static;float:right" onclick="document.getElementById('dictCard').classList.add('hidden')">✕</button><span class="kicker">Dictionary</span><h2 style="margin:8px 0 2px;font-family:Fraunces,serif;font-size:26px">${esc(word)}</h2>${window._dictPhon?`<span class="muted">/${esc(window._dictPhon)}/</span>`:""} ${window._dictPos?`<em class="muted">${esc(window._dictPos)}</em>`:""}${meanings.slice(0,4).map((m,i)=>`<p style="margin:7px 0">${i+1}. ${esc(m)}</p>`).join("")}<div class="rowbtns"><button class="miniBtn" onclick="saveDictWord()">⭐ Save शब्द</button><button class="miniBtn" onclick="speakWord('${esc(word)}')">🔊 सुनें</button></div>`;
 }
 function saveDictWord(){const d=window._dictLast;if(d)saveHighlight(d.word+" — "+d.meaning,"Dictionary से")
 }
@@ -518,7 +526,7 @@ function togglePlay(){
  if(audioEl.paused){audioEl.play();$("#playBtn").textContent="⏸";$("#playBtn2").textContent="⏸";$("#nowCover").classList.add("playing");$("#expCover").classList.add("playing")}
  else{audioEl.pause();$("#playBtn").textContent="▶";$("#playBtn2").textContent="▶";$("#nowCover").classList.remove("playing");$("#expCover").classList.remove("playing")}}
 function seekTo(v){if(audioEl.duration)audioEl.currentTime=v/1000*audioEl.duration}
-function setSpeed(v){audioEl.playbackRate=+v;toast("⏩ Speed "+v+"×")}
+function setSpeed(v){audioEl.playbackRate=+v;toast("⏩ Speed "+v+"×");updateNpTools()}
 function setSleep(v){const m=+v;clearTimeout(PL._sleep);if(m>0){PL._sleep=setTimeout(()=>{audioEl.pause();$("#sleepSel").value="0";toast("🌙 Sleep timer — audio बंद हो गया. शुभ रात्रि!")},m*60000);toast("🌙 "+m+" min बाद बंद होगा")}}
 function cycleRepeat(){PL.repeat=!PL.repeat;$("#repeatBtn").textContent=PL.repeat?"🔂":"🔁";toast("Repeat "+(PL.repeat?"ON":"OFF"))}
 function toggleShuffle(){PL.shuffle=!PL.shuffle;$("#shuffleBtn").textContent=PL.shuffle?"🔀":"🔀";$("#shuffleBtn").style.opacity=PL.shuffle?"1":".45";toast("Shuffle "+(PL.shuffle?"ON":"OFF"))}
@@ -580,7 +588,7 @@ function nextTrack(force){
  else{const i=S.queue.findIndex(q=>PL.track&&q.id===PL.track.id);n=S.queue[i+1]||S.queue[0]}
  if(n&&(!PL.track||n.id!==PL.track.id))setTrack(n,true);else if(!n)toast("Queue खाली है — episode पर ＋ दबाएँ")}
 function prevTrack(){if(audioEl.currentTime>5){audioEl.currentTime=0;return}const i=S.queue.findIndex(q=>PL.track&&q.id===PL.track.id);const p=S.queue[i-1];if(p)setTrack(p,true)}
-function togglePlayerExpand(force){const el=$("#playerExpand");const open=force!==undefined?force:!el.classList.contains("open");el.classList.toggle("open",open);if(open)renderQueue()}
+function togglePlayerExpand(force){const el=$("#playerExpand");const open=force!==undefined?force:!el.classList.contains("open");el.classList.toggle("open",open);if(open){renderQueue();npTab('main');updateNpTools()}}
 function renderQueue(){
  const html=S.queue.length?S.queue.map((q,i)=>`<div class="epRow"><button class="playEp" onclick="setTrackByIdx(${i})">▶</button><div style="flex:1"><b style="font-size:13px">${esc(q.title)}</b><br><small class="muted">${esc(q.sub)}</small></div>${(S.downloads&&S.downloads[q.id]&&!S.downloads[q.id].pending)?'<span class="contPill">⬇ ✓</span>':''}<button class="miniBtn" title="Background download — offline" onclick="cacheAudioByQueueIdx(${i})">⬇</button><button class="miniBtn" onclick="removeQueue(${i})">✕</button></div>`).join(""):`<p class="muted">Queue खाली है — किसी episode पर “＋” दबाकर playlist बनाएँ।</p>`;
  const q1=$("#queueList"),q2=$("#expQueue");if(q1)q1.innerHTML=html;if(q2)q2.innerHTML=html;renderDownloads();
@@ -591,12 +599,12 @@ audioEl.addEventListener("timeupdate",()=>{
  if(!audioEl.duration)return;const v=Math.round(audioEl.currentTime/audioEl.duration*1000);
  const s1=$("#seekBar"),s2=$("#seekBar2");if(s1)s1.value=v;if(s2)s2.value=v;
  $("#curTime").textContent=fmtT(audioEl.currentTime);$("#durTime").textContent=fmtT(audioEl.duration);
- $("#expCur").textContent=fmtT(audioEl.currentTime);$("#expDur").textContent=fmtT(audioEl.duration);
+ $("#expCur").textContent=fmtT(audioEl.currentTime);$("#expDur").textContent="-"+fmtT(Math.max(0,audioEl.duration-audioEl.currentTime));
  if(PL.track){S.podProg[PL.track.id]=Math.round(audioEl.currentTime/audioEl.duration*100);if(Math.floor(audioEl.currentTime)%30===0)save(true)}
 });
 audioEl.addEventListener("ended",()=>{if(PL.track&&PL.track.id){S.epDone=S.epDone||{};if(!S.epDone[PL.track.id]){S.epDone[PL.track.id]=true;save(true);toast("✅ Episode Completed!")}renderPods()}nextTrack(false)});
 audioEl.addEventListener("play",()=>{$("#playBtn").textContent="⏸";$("#playBtn2").textContent="⏸";$("#nowCover").classList.add("playing");$("#expCover").classList.add("playing")});
-audioEl.addEventListener("pause",()=>{$("#playBtn").textContent="▶";$("#playBtn2").textContent="▶";$("#nowCover").classList.remove("playing");$("#expCover").classList.remove("playing")});
+audioEl.addEventListener("pause",()=>{$("#playBtn").textContent="▶";$("#playBtn2").textContent="▶";$("#nowCover").classList.remove("playing");$("#expCover").classList.remove("playing");try{if("mediaSession" in navigator)navigator.mediaSession.playbackState="paused"}catch(e){}});
 /* auto habit minutes every 60s while reading/listening */
 setInterval(()=>{let active=(document.getElementById("reader").classList.contains("open"))&&!audioEl.paused?true:(!audioEl.paused||$("#reader").classList.contains("open"));if(active&&!audioEl.paused||$("#reader").classList.contains("open")){S.secToday=(S.secToday||0)+60;if(S.secToday>=60){const m=Math.floor(S.secToday/60);S.secToday%=60;S.habit.log[todayKey()]=(S.habit.log[todayKey()]||0)+m;save(true);renderHomeHabit()} }},60000);
 
@@ -1046,7 +1054,7 @@ function renderTodayBar(){
 function renderNewEps(){
  const el=$("#newEpsShelf");if(!el)return;
  const pods=ALLPODS().slice(0,7);
- el.innerHTML=pods.map((p,pi)=>{const e=p.episodes&&p.episodes[0];if(!e)return"";const c=p.colors||["#7C2D12","#0F766E"];return `<div class="newEpCard" style="background:linear-gradient(155deg,${c[0]},${c[1]})" onclick="playPodEp(${pi},0)"><div class="newEpArt">${p.icon||"🎙️"}</div><div class="newEpMeta">${esc(p.title.split("—")[0])}${e.dur?(" • "+esc(e.dur)):""}</div><b>${esc(e.title)}</b><span class="newEpPill">▶ ${esc(e.dur||"Play")}</span></div>`}).join("")||'<p class="muted">Episodes pull ho rahe hain…</p>';
+ el.innerHTML=pods.map((p,pi)=>{const e=p.episodes&&p.episodes[0];if(!e)return"";const c=p.colors||["#7C2D12","#0F766E"];return `<div class="newEpCard" style="background:linear-gradient(155deg,${c[0]},${c[1]})" onclick="playPodEp(${pi},0)"><div class="newEpArt">${p.icon||"🎙️"}<span class="newEpPlay">▶</span></div><div class="newEpMeta">${esc(p.title.split("—")[0])}${e.dur?(" • "+esc(e.dur)):""}</div><b>${esc(e.title)}</b><span class="newEpPill">▶ ${esc(e.dur||"Play")}</span></div>`}).join("")||'<p class="muted">Episodes pull ho rahe hain…</p>';
 }
 function renderTopFree(){
  const el=$("#topFreeList");if(!el)return;
@@ -1071,6 +1079,104 @@ function seekBy(sec){if(!audioEl.duration)return;audioEl.currentTime=Math.max(0,
 function clearQueue(){S.queue=[];save(true);renderQueue();toast("🗑 Queue saaf ho gayi")}
 function mobileSearchTab(){go("live");setTimeout(()=>{const q=$("#liveQuery");if(q)q.focus()},350)}
 function renderMegaRecent(){const el=$("#megaRecent");if(!el)return;const r=S.recentSearches||[];el.innerHTML=r.length?("<span class='muted small'>हाल की खोज:</span>"+r.map((x,i)=>`<button class="miniBtn" onclick="megaSearch(S.recentSearches[${i}])">${esc(x)}</button>`).join("")):""}
+function renderLatestCircles(){
+ const el=$("#latestCircles");if(!el)return;
+ el.innerHTML=ALLPODS().slice(0,9).map((p,pi)=>{const pend=p.episodes.filter(e=>!(S.epDone&&S.epDone[e.id])).length;const c=p.colors||["#7C2D12","#0F766E"];
+  return `<button class="circleItem" onclick="playLatestShow(${pi})"><span class="circleArt" style="background:linear-gradient(150deg,${c[0]},${c[1]})">${p.icon||"🎙️"}</span>${pend?`<span class="circleBadge">${pend}</span>`:""}<small>${esc(p.title.split("—")[0].trim())}</small></button>`}).join("")||'<p class="muted">Shows pull ho rahe hain…</p>';
+}
+function playLatestShow(pi){const p=ALLPODS()[pi];if(!p||!p.episodes.length)return;const ei=p.episodes.findIndex(e=>!(S.epDone&&S.epDone[e.id]));playPodEp(pi,ei<0?0:ei)}
+function renderShortcuts(){
+ const el=$("#shortcutsGrid");if(!el)return;
+ const pendEps=ALLPODS().reduce((a,p)=>a+p.episodes.filter(e=>!(S.epDone&&S.epDone[e.id])).length,0);
+ const lastBk=S.lastReadId?getBook(S.lastReadId):null;
+ const cards=[
+  {icon:"🕒",bg:"#0F766E",t:"Listen Later",s:pendEps+" episodes pending",act:"go('listen')"},
+  {icon:"❤️",bg:"#E11D48",t:"Favorites",s:((S.lists.wishlist||[]).length+(S.lists.tolisten||[]).length)+" saved cheezein",act:"go('library')"},
+  {icon:"📖",bg:"#7C3AED",t:"Continue Reading",s:lastBk?lastBk.title.split("—")[0].trim().slice(0,26):"koi kitab shuru karein",act:"oneClickRead()"},
+  {icon:"🔥",bg:"#EA580C",t:"Reading Streak",s:streakNow()+" din • aaj "+(S.habit.log[todayKey()]||0)+" min",act:"go('habit')"},
+  {icon:"⭐",bg:"#D97706",t:"Notebook",s:S.highlights.length+" words / quotes saved",act:"go('highlights')"},
+  {icon:"⬇",bg:"#0369A1",t:"Downloads",s:Object.keys(S.downloads||{}).length+" offline ready",act:"go('listen')"},
+ ];
+ el.innerHTML=cards.map(c=>`<button class="shortcutCard" onclick="${c.act}"><span class="scIcon" style="background:${c.bg}">${c.icon}</span><span style="min-width:0"><b>${c.t}</b><small>${esc(c.s)}</small></span></button>`).join("");
+}
+/* Favorites smart playlist (Library top) */
+let favQ="";
+function favItems(){
+ const items=[];
+ (S.lists.tolisten||[]).forEach(id=>{const p=ALLPODS().find(x=>x.id===id);if(p)items.push({kind:"show",key:"show:"+id,pid:id,title:p.title,sub:p.host||"",icon:p.icon||"🎙️",colors:p.colors||["#7C2D12","#0F766E"],meta:p.episodes.length+" episodes",sortn:p.episodes.length,pend:p.episodes.some(e=>!(S.epDone&&S.epDone[e.id]))})});
+ (S.lists.wishlist||[]).forEach(id=>{const b=getBook(id);if(b)items.push({kind:"book",key:"book:"+id,id:b.id,title:b.title,sub:b.author||"",icon:b.icon||"📚",colors:b.colors||["#1E3A8A","#2563EB"],cover:b.coverImg||"",meta:(b.genre||"")+" • "+(b.pages||"")+" pages",sortn:b.pages||9999,pend:!prog(b.id).finished,aaz:!!(b.aazChapters&&b.aazChapters.length)})});
+ (S.aazSaved||[]).forEach(b=>{if(!items.some(x=>x.pid===("aaz:"+b.slug)))items.push({kind:"aaz",key:"aaz:"+b.slug,slug:b.slug,title:b.title,sub:b.author||"",icon:"🎧",colors:["#7C2D12","#0F766E"],cover:b.cover||"",meta:(b.chapters||[]).length+" chapters",sortn:(b.chapters||[]).length,pend:true})});
+ return items;
+}
+function favRules(){S.settings=S.settings||{};return S.settings.favRules||{unfinished:false,downloaded:false,short:false}}
+function toggleFavRules(){const el=$("#favRulesPanel");if(el)el.classList.toggle("hidden")}
+function setFavRule(k,v){S.settings.favRules={...favRules(),[k]:v};save(true);renderFavorites()}
+function favIsDownloaded(it){
+ if(it.kind==="show"){const p=ALLPODS().find(x=>x.id===it.pid);return p&&p.episodes.some(e=>S.downloads&&S.downloads[e.id]&&!S.downloads[e.id].pending)}
+ if(it.kind==="aaz"){const b=(S.aazSaved||[]).find(x=>x.slug===it.slug);return b&&(b.chapters||[]).some(c=>S.downloads&&S.downloads[c.id]&&!S.downloads[c.id].pending)}
+ const b=getBook(it.id);return b&&b.aazChapters&&b.aazChapters.some(c=>S.downloads&&S.downloads[c.id]&&!S.downloads[c.id].pending);
+}
+function renderFavorites(){
+ const box=$("#favBox");if(!box)return;
+ let items=favItems();
+ const rules=favRules();
+ if(rules.unfinished)items=items.filter(x=>x.pend!==false);
+ if(rules.downloaded)items=items.filter(favIsDownloaded);
+ if(rules.short)items=items.slice().sort((a,b)=>(a.sortn||9999)-(b.sortn||9999));
+ if(favQ)items=items.filter(x=>(x.title+" "+x.sub).toLowerCase().includes(favQ.toLowerCase()));
+ const collage=items.slice(0,4).map(x=>`<div class="fc" style="background:linear-gradient(150deg,${x.colors[0]},${x.colors[1]})">${x.icon}${x.cover?`<img src="${esc(x.cover)}" alt="" onerror="this.remove()">`:""}</div>`).join("");
+ const showsN=items.filter(x=>x.kind==="show").length,booksN=items.length-showsN;
+ box.innerHTML=`<div class="panel" style="padding:6px 18px 14px">
+ <div class="favHead"><div class="favCollage">${collage||'<div class="fc" style="background:linear-gradient(150deg,#E11D48,#F59E0B)">❤️</div><div class="fc" style="background:#171C23">🎧</div><div class="fc" style="background:#7C3AED">📚</div><div class="fc" style="background:#0F766E">⭐</div>'}</div>
+ <h2>Favorites 🥰</h2><p class="muted" style="margin:0">${items.length} items • ${showsN} shows • ${booksN} books</p>
+ <div class="favBtns"><button class="pillbtn" onclick="toggleFavRules()">✨ Smart rules</button><button class="pillbtn accent" onclick="playAllFav()">▶ Play all</button></div></div>
+ <div id="favRulesPanel" class="favRules ${rules.unfinished||rules.downloaded||rules.short?"":"hidden"}">
+ <label class="check" style="margin:6px 0"><input type="checkbox" ${rules.unfinished?"checked":""} onchange="setFavRule('unfinished',this.checked)"> Sirf adhoori (pending) cheezein</label>
+ <label class="check" style="margin:6px 0"><input type="checkbox" ${rules.downloaded?"checked":""} onchange="setFavRule('downloaded',this.checked)"> Sirf downloaded (offline)</label>
+ <label class="check" style="margin:6px 0"><input type="checkbox" ${rules.short?"checked":""} onchange="setFavRule('short',this.checked)"> Sabse chhoti pehle (jaldi khatm)</label></div>
+ <input id="favSearchIn" placeholder="🔍 Favorites me khojein…" value="${esc(favQ)}" oninput="favQ=this.value;renderFavorites()" style="width:100%;padding:12px 15px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);margin:6px 0 10px">
+ ${items.length?items.map(x=>`<div class="contRow"><div class="contThumb" style="background:linear-gradient(150deg,${x.colors[0]},${x.colors[1]})">${x.icon}${x.cover?`<img src="${esc(x.cover)}" alt="" onerror="this.remove()">`:""}</div><div class="grow"><b>${esc(x.kind==="show"?x.title.split("—")[0]:x.title)}</b><small>${esc(x.sub)} • ${esc(x.meta)}</small></div><button class="favPlay" onclick="playFavItem('${x.key}')">▶</button></div>`).join(""):'<p class="muted" style="text-align:center;padding:14px 0">Abhi kuch nahi — kitabon par ❤️ aur shows par 🎧 TBL dabayein, Favorites yahan ban jayenge।</p>'}
+ </div>`;
+}
+async function playAazBySlug(slug){const b=await fetchAazBook(slug);if(b)playAazTracks(b);else toast("AudioAZ chapters nahi mile")}
+function playFavItem(key){
+ const it=favItems().find(x=>x.key===key)||favItems().find(x=>x.key===key);if(!it)return;
+ if(it.kind==="show")playShow(it.pid);
+ else if(it.kind==="aaz")playAazBySlug(it.slug);
+ else openBook(it.id,true);
+}
+function playAllFav(){
+ const tracks=[];
+ for(const it of favItems()){
+  if(tracks.length>=30)break;
+  if(it.kind==="show"){const p=ALLPODS().find(x=>x.id===it.pid);if(p)p.episodes.filter(e=>!(S.epDone&&S.epDone[e.id])).slice(0,3).forEach(e=>tracks.push(epTrack(e,{title:p.title,icon:p.icon,colors:p.colors,id:p.id,audio:p.audio})))}
+  else if(it.kind==="aaz"){const b=(S.aazSaved||[]).find(x=>x.slug===it.slug);if(b&&(b.chapters||[]).length)tracks.push(...aazTracks(b).slice(0,5))}
+  else{const b=getBook(it.id);if(b&&b.aazChapters&&b.aazChapters.length)tracks.push(...aazTracks({...b,slug:b.sourceKey||b.id,chapters:b.aazChapters}).slice(0,3))}
+ }
+ if(!tracks.length){toast("Play karne layak kuch nahi mila — pehle kuch save karein ❤️");return}
+ S.queue=tracks;save(true);renderQueue();setTrack(tracks[0],true);toast("🎧 Favorites Play all — "+tracks.length+" tracks queue me");
+}
+/* Now Playing tabs */
+function npTab(tab){
+ ["main","details","queue"].forEach(t=>{const b=document.getElementById("npTab"+t[0].toUpperCase()+t.slice(1));if(b)b.classList.toggle("on",t===tab)});
+ document.querySelectorAll(".expandCover,#expTitle,#expSub,.sheet .seekWrap.wide,.expCtrls,.npToolbar,.ctrlGrid").forEach(el=>el.style.display=tab==="main"?"":"none");
+ const qh=$("#expQueueHead"),q=$("#expQueue");if(qh)qh.style.display=tab==="queue"?"":"none";if(q)q.style.display=tab==="queue"?"":"none";
+ const d=$("#npDetails");if(d){d.classList.toggle("hidden",tab!=="details");if(tab==="details")renderNpDetails()}
+ if(tab==="queue")renderQueue();
+}
+function renderNpDetails(){
+ const el=$("#npDetails");if(!el)return;const tr=PL.track;
+ if(!tr){el.innerHTML='<p style="opacity:.7">Koi track nahi chal raha — pehle ▶ dabayein।</p>';return}
+ const show=ALLPODS().find(p=>p.id===tr.podId)||ALLPODS().find(p=>p.title===tr.sub);
+ let epsHtml="";
+ if(show){const pi=ALLPODS().indexOf(show);epsHtml="<h3 style='text-align:left;margin-top:18px'>Episodes — "+esc(show.title.split("—")[0])+"</h3>"+show.episodes.slice(0,15).map((e,ei)=>`<div class="epRow"><button class="playEp" onclick="playPodEp(${pi},${ei});npTab('main')">▶</button><div style="flex:1"><b style="font-size:13px">${esc(e.title)}</b><br><small style="opacity:.65">${esc(e.dur||"")} • ${(S.epDone&&S.epDone[e.id])?"✅ Completed":"⏳ Pending"}</small></div><button class="miniBtn" onclick="toggleEpDone('${e.id}');renderNpDetails()">✓ Done</button></div>`).join("")}
+ el.innerHTML=`<h3 style="margin-top:0">${esc(tr.title)}</h3><p style="opacity:.75">${esc(tr.sub||"")}</p>
+ <div class="rowbtns"><button class="miniBtn" onclick="downloadCurrent()">⬇ Download (background)</button><button class="miniBtn" onclick="addCurrentToListen()">❤️ Listen Later</button><button class="miniBtn" onclick="shareTrack()">↗ Share</button></div>${epsHtml}`;
+}
+function shareTrack(){const tr=PL.track;if(!tr)return;const txt=tr.title+" — "+(tr.sub||"")+" (PadhoSuno)";if(navigator.share){navigator.share({title:tr.title,text:txt,url:tr.audio}).catch(()=>{})}else copyText(txt+" "+tr.audio)}
+function cycleSpeed(){const opts=[0.75,1,1.25,1.5,1.75,2];const cur=audioEl.playbackRate||1;const nx=opts.find(x=>x>cur+0.01)||0.75;setSpeed(nx);const sel=$("#speedSel");if(sel){let done=false;[...sel.options].forEach(o=>{if(+o.value===nx){sel.value=nx;done=true}});if(!done)sel.selectedIndex=2}}
+function cycleSleep(){const opts=[0,10,15,30,60];const sel=$("#sleepSel");let cur=sel?+sel.value:0;let nx=opts[(opts.indexOf(cur)+1)%opts.length];if(nx===undefined)nx=10;if(sel)sel.value=nx;setSleep(nx);updateNpTools()}
+function updateNpTools(){try{const sb=$("#npSpeedBtn");if(sb)sb.innerHTML="⏩ "+(audioEl.playbackRate||1)+"×";const sl=$("#npSleepBtn");if(sl){const v=($("#sleepSel")||{}).value;sl.innerHTML="🌙 "+((v&&+v>0)?(v+" min"):"Sleep")}}catch(e){}}
 function renderOneClick(){
  const lb=$("#oneListenBtn"),rb=$("#oneReadBtn");if(!lb||!rb)return;
  const lt=S.lastTrack;lb.textContent=lt?("🎧 "+String(lt.title).slice(0,34)+" — सुनें"):"🎧 BBC Hindi — अभी सुनें";
