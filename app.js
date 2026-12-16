@@ -7,7 +7,7 @@ let toastT;function toast(m){const t=$("#toast");t.textContent=m;t.classList.add
 
 /* ---------- state ---------- */
 let S;
-const DEF={progress:{},lists:{wishlist:[],toread:[],tolisten:[],done:[]},highlights:[],myBooks:[],customPods:[],queue:[],bookmarks:{},podProg:{},epDone:{},extraEps:{},realPods:null,realPodsTs:0,aazSaved:[],yt:[],ig:[],habit:{log:{},goal:30,checks:{}},settings:{theme:"dark",accent:"#C2410C",rt:"paper",fs:19,lh:17,w:76,font:"serif",mode:"scroll",bright:100},finishedCount:0,secToday:0};
+const DEF={progress:{},lists:{wishlist:[],toread:[],tolisten:[],done:[]},highlights:[],myBooks:[],customPods:[],queue:[],bookmarks:{},podProg:{},epDone:{},extraEps:{},realPods:null,realPodsTs:0,aazSaved:[],downloads:{},lastReadId:null,lastTrack:null,yt:[],ig:[],habit:{log:{},goal:30,checks:{}},settings:{theme:"dark",minimal:false,accent:"#C2410C",rt:"paper",fs:19,lh:17,w:76,font:"serif",mode:"scroll",bright:100},finishedCount:0,secToday:0};
 function load(){try{S={...structuredClone(DEF),...JSON.parse(localStorage.getItem("padhosuno_v2")||"{}")};S.lists={...structuredClone(DEF.lists),...(S.lists||{})};S.habit={...structuredClone(DEF.habit),...(S.habit||{})};S.settings={...DEF.settings,...(S.settings||{})}}catch(e){S=structuredClone(DEF)}}
 function save(silent){try{localStorage.setItem("padhosuno_v2",JSON.stringify(S));if(!silent){const el=$("#syncStatus");if(el)el.textContent="✓ Saved "+new Date().toLocaleTimeString()+" — this device (auto-sync local). Use Sync Code for other devices."}}catch(e){toast("⚠️ Storage full — थोड़ी बड़ी uploaded किताबें कम करें या Backup download करें")}}
 load();
@@ -58,7 +58,7 @@ function podCard(p){const isCustom=p.custom;const doneN=p.episodes.filter(e=>S.e
  <button class="miniBtn play" onclick="playShow('${p.id}')">▶ Play</button>
  <button class="miniBtn" onclick="toggleEps('${p.id}')">Episodes ▾</button>
  <button class="miniBtn ${inList("tolisten",p.id)?"on":""}" onclick="toggleList('tolisten','${p.id}')">🎧 TBL</button></div>
- <div id="eps-${p.id}" class="hidden" style="margin-top:6px">${p.episodes.map(e=>`<div class="epRow"><button class="playEp" onclick='playEpisode(${JSON.stringify(e)},${JSON.stringify({title:p.title,icon:p.icon,colors:p.colors,id:p.id})})'>▶</button><div style="flex:1"><b style="font-size:12px">${esc(e.title)}</b><br><small class="muted">${e.dur||""} • ${(S.epDone&&S.epDone[e.id])?"✅ Completed":"⏳ Pending"}</small></div><button class="miniBtn epDoneBtn" onclick="toggleEpDone('${e.id}')">${(S.epDone&&S.epDone[e.id])?"✅ Done":"⏳ Pending"}</button><button class="miniBtn" onclick='queueEp(${JSON.stringify(e)},${JSON.stringify({title:p.title,icon:p.icon,colors:p.colors,id:p.id})})'>＋</button></div>`).join("")}</div>
+ <div id="eps-${p.id}" class="hidden" style="margin-top:6px">${p.episodes.map(e=>`<div class="epRow"><button class="playEp" onclick='playEpisode(${JSON.stringify(e)},${JSON.stringify({title:p.title,icon:p.icon,colors:p.colors,id:p.id})})'>▶</button><div style="flex:1"><b style="font-size:12px">${esc(e.title)}</b><br><small class="muted">${e.dur||""} • ${(S.epDone&&S.epDone[e.id])?"✅ Completed":"⏳ Pending"}</small></div><button class="miniBtn epDoneBtn" onclick="toggleEpDone('${e.id}')">${(S.epDone&&S.epDone[e.id])?"✅ Done":"⏳ Pending"}</button><button class="miniBtn" title="Background download — offline" onclick="cachePodEp('${p.id}','${e.id}')">⬇</button><button class="miniBtn" onclick='queueEp(${JSON.stringify(e)},${JSON.stringify({title:p.title,icon:p.icon,colors:p.colors,id:p.id})})'>＋</button></div>`).join("")}</div>
  </div></div>`}
 function toggleEps(id){$("#eps-"+CSS.escape(id))?.classList.toggle("hidden")}
 
@@ -308,6 +308,7 @@ let R={book:null,chapters:[],chap:0,page:0,mode:"scroll"};
 let pdfSess=null;
 function openBook(id,listen=false){
  const b=getBook(id);if(!b)return;
+ S.lastReadId=id;save(true);
  if(listen&&b.aazChapters&&b.aazChapters.length){playAazBook(b);return}
  const rawCh=b.chapters&&b.chapters.length?b.chapters:bookText(b);
  const chapters=rawCh.map(c=>Array.isArray(c)?[c[0],c.slice(1).flatMap(x=>Array.isArray(x)?x:[x])]:c);
@@ -493,11 +494,16 @@ const audioEl=$("#audioEl");window.audioEl=audioEl;
 function epTrack(ep,show){return {id:ep.id,title:ep.title,sub:show.title||"",icon:show.icon||"🎧",colors:show.colors||["#C2410C","#0F766E"],audio:ep.audio||show.audio||ALLPODS().find(p=>p.id===show.id)?.audio,podId:show.id}}
 function playEpisode(ep,show){const tr=epTrack(ep,show);if(!tr.audio)return toast("इस episode का audio link नहीं मिला");setTrack(tr,true);enqueue(tr,true)}
 function playShow(podId){const p=ALLPODS().find(x=>x.id===podId);if(!p||!p.episodes.length)return;playEpisode(p.episodes[0],{title:p.title,icon:p.icon,colors:p.colors,id:p.id,audio:p.audio})}
-function setTrack(tr,play){
- PL.track=tr;audioEl.src=tr.audio;audioEl.playbackRate=+($("#speedSel")?.value||1);
+async function setTrack(tr,play){
+ PL.track=tr;S.lastTrack={...tr};save(true);renderOneClick();
+ audioEl.playbackRate=+($("#speedSel")?.value||1);
  $("#nowTitle").textContent=tr.title;$("#nowSub").textContent=tr.sub;$("#expTitle").textContent=tr.title;$("#expSub").textContent=tr.sub;
  $("#nowCover").textContent=tr.icon;$("#expCover").textContent=tr.icon;
  const g=`linear-gradient(135deg,${tr.colors[0]},${tr.colors[1]})`;$("#nowCover").style.background=g;$("#expCover").style.background=g;
+ let src=tr.audio;
+ try{const cached=await getCachedAudio(tr.id);if(cached)src=cached}catch(e){}
+ if(PL.track!==tr)return;
+ audioEl.src=src;
  if(play)audioEl.play().then(()=>{$("#playBtn").textContent="⏸";$("#playBtn2").textContent="⏸";$("#nowCover").classList.add("playing");$("#expCover").classList.add("playing")}).catch(()=>toast("▶ Play दबाएँ — browser ने auto-play रोका"));
 }
 function togglePlay(){
@@ -512,7 +518,54 @@ function toggleShuffle(){PL.shuffle=!PL.shuffle;$("#shuffleBtn").textContent=PL.
 function enqueue(tr,front){if(!S.queue.some(q=>q.id===tr.id)){if(front)S.queue.unshift(tr);else S.queue.push(tr);save(true);renderQueue()}}
 function queueEp(ep,show){enqueue(epTrack(ep,show));toast("🎵 Queue में जुड़ा")}
 function addCurrentToListen(){if(PL.track&&PL.track.podId){if(!inList("tolisten",PL.track.podId)){S.lists.tolisten.push(PL.track.podId);save()}toast("🎧 To-Listen में save");refreshAll()}}
-function downloadCurrent(){if(PL.track)window.open(PL.track.audio,"_blank");else toast("पहले कोई episode चलाएँ")}
+function idbOpen(){return new Promise((res,rej)=>{const rq=indexedDB.open("padhosuno-dl-v1",1);rq.onupgradeneeded=()=>{try{rq.result.createObjectStore("files")}catch(e){}};rq.onsuccess=()=>res(rq.result);rq.onerror=()=>rej(rq.error)})}
+async function idbPut(id,blob){const db=await idbOpen();return new Promise((res,rej)=>{const tx=db.transaction("files","readwrite");tx.objectStore("files").put(blob,id);tx.oncomplete=()=>res();tx.onerror=()=>rej(tx.error)})}
+async function idbGet(id){const db=await idbOpen();return new Promise((res,rej)=>{const rq=db.transaction("files").objectStore("files").get(id);rq.onsuccess=()=>res(rq.result||null);rq.onerror=()=>rej(rq.error)})}
+async function idbDel(id){const db=await idbOpen();return new Promise((res,rej)=>{const tx=db.transaction("files","readwrite");tx.objectStore("files").delete(id);tx.oncomplete=()=>res();tx.onerror=()=>rej(tx.error)})}
+async function opfsDir(){if(!navigator.storage||!navigator.storage.getDirectory)return null;try{return await navigator.storage.getDirectory()}catch(e){return null}}
+function dlKey(id){return String(id).replace(/[^a-z0-9_-]/gi,"_").slice(0,80)+".audio"}
+async function getCachedAudio(id){
+ if(!(S.downloads&&S.downloads[id]))return null;
+ try{const b=await idbGet(id);if(b)return URL.createObjectURL(b)}catch(e){}
+ const dir=await opfsDir();if(!dir)return null;
+ try{const fh=await dir.getFileHandle(dlKey(id));const f=await fh.getFile();return URL.createObjectURL(f)}catch(e){return null}
+}
+async function cacheAudioByTrack(tr){
+ if(!tr||!tr.audio)return toast("Iska audio link nahi mila");
+ if(S.downloads&&S.downloads[tr.id]&&!S.downloads[tr.id].pending)return toast("⬇ यह pehle se downloaded hai — offline ready ✅");
+ S.downloads=S.downloads||{};S.downloads[tr.id]={title:tr.title,sub:tr.sub||"",audio:tr.audio,pending:true,ts:Date.now()};save(true);renderDownloads();
+ toast("⬇ Background me download ho raha hai: "+String(tr.title).slice(0,45)+"…");
+ try{
+  const r=await fetch(tr.audio);if(!r.ok)throw new Error("http "+r.status);
+  let blob;
+  if(r.body&&r.body.getReader){const reader=r.body.getReader();const parts=[];let got=0,lastP=0;
+   while(true){const chunk=await reader.read();if(chunk.done)break;parts.push(chunk.value);got+=chunk.value.length;
+    if(Date.now()-lastP>5000){lastP=Date.now();if(S.downloads[tr.id]){S.downloads[tr.id].got=got;save(true);renderDownloads()}}}
+   blob=new Blob(parts,{type:r.headers.get("content-type")||"audio/mpeg"});
+  }else blob=await r.blob();
+  let stored=false;
+  try{await idbPut(tr.id,blob);stored=true}catch(e){}
+  if(!stored){const dir=await opfsDir();if(!dir)throw new Error("storage unsupported");const fh=await dir.getFileHandle(dlKey(tr.id),{create:true});const w=await fh.createWritable();await w.write(blob);await w.close()}
+  S.downloads[tr.id]={title:tr.title,sub:tr.sub||"",audio:tr.audio,size:blob.size,ts:Date.now()};save();renderDownloads();
+  toast("✅ Download complete — ab offline chalega: "+String(tr.title).slice(0,40));
+ }catch(e){
+  delete S.downloads[tr.id];save(true);renderDownloads();
+  toast("⚠️ Background cache is source se nahi hua — direct download khol rahe hain");window.open(tr.audio,"_blank");
+ }
+}
+function cachePodEp(podId,epId){const p=ALLPODS().find(x=>x.id===podId);const e=p&&p.episodes.find(x=>x.id===epId);if(e)cacheAudioByTrack({id:e.id,title:e.title,sub:p.title,audio:e.audio||p.audio})}
+function cacheAudioByQueueIdx(i){const t=S.queue[i];if(t)cacheAudioByTrack(t)}
+async function removeDownload(id){
+ try{await idbDel(id)}catch(e){}
+ try{const dir=await opfsDir();if(dir)await dir.removeEntry(dlKey(id))}catch(e){}
+ if(S.downloads)delete S.downloads[id];save(true);renderDownloads();toast("Download hata diya gaya");
+}
+function playDownload(id){const d=(S.downloads||{})[id];if(d)setTrack({id,title:d.title,sub:d.sub||"",icon:"⬇",colors:["#7C2D12","#0F766E"],audio:d.audio},true)}
+function renderDownloads(){
+ const el=$("#downloadedList");if(!el)return;const ents=Object.entries(S.downloads||{});
+ el.innerHTML=ents.length?ents.map(([id,d])=>`<div class="epRow"><button class="playEp" onclick="playDownload('${id}')">▶</button><div style="flex:1"><b style="font-size:13px">${esc(d.title)}</b><br><small class="muted">${d.pending?("⏳ Download ho raha hai… "+(d.got?((d.got/1048576).toFixed(1)+" MB"):"")):("⬇ Offline ready"+(d.size?(" • "+(d.size/1048576).toFixed(1)+" MB"):""))} ${esc(d.sub||"")}</small></div><button class="miniBtn" onclick="removeDownload('${id}')">🗑</button></div>`).join(""):'<p class="muted small">अभी कुछ download नहीं — episode/chapter पर ⬇ दबाएँ, background में cache होगा और बिना internet चलेगा।</p>';
+}
+function downloadCurrent(){if(PL.track)cacheAudioByTrack(PL.track);else toast("पहले कोई episode चलाएँ")}
 function nextTrack(force){
  if(PL.repeat&&!force){audioEl.currentTime=0;audioEl.play();return}
  let n=null;
@@ -522,8 +575,8 @@ function nextTrack(force){
 function prevTrack(){if(audioEl.currentTime>5){audioEl.currentTime=0;return}const i=S.queue.findIndex(q=>PL.track&&q.id===PL.track.id);const p=S.queue[i-1];if(p)setTrack(p,true)}
 function togglePlayerExpand(force){const el=$("#playerExpand");const open=force!==undefined?force:!el.classList.contains("open");el.classList.toggle("open",open);if(open)renderQueue()}
 function renderQueue(){
- const html=S.queue.length?S.queue.map((q,i)=>`<div class="epRow"><button class="playEp" onclick="setTrackByIdx(${i})">▶</button><div style="flex:1"><b style="font-size:13px">${esc(q.title)}</b><br><small class="muted">${esc(q.sub)}</small></div><button class="miniBtn" onclick="removeQueue(${i})">✕</button></div>`).join(""):`<p class="muted">Queue खाली है — किसी episode पर “＋” दबाकर playlist बनाएँ।</p>`;
- const q1=$("#queueList"),q2=$("#expQueue");if(q1)q1.innerHTML=html;if(q2)q2.innerHTML=html;
+ const html=S.queue.length?S.queue.map((q,i)=>`<div class="epRow"><button class="playEp" onclick="setTrackByIdx(${i})">▶</button><div style="flex:1"><b style="font-size:13px">${esc(q.title)}</b><br><small class="muted">${esc(q.sub)}</small></div><button class="miniBtn" title="Background download — offline" onclick="cacheAudioByQueueIdx(${i})">⬇</button><button class="miniBtn" onclick="removeQueue(${i})">✕</button></div>`).join(""):`<p class="muted">Queue खाली है — किसी episode पर “＋” दबाकर playlist बनाएँ।</p>`;
+ const q1=$("#queueList"),q2=$("#expQueue");if(q1)q1.innerHTML=html;if(q2)q2.innerHTML=html;renderDownloads();
 }
 function setTrackByIdx(i){setTrack(S.queue[i],true)}
 function removeQueue(i){S.queue.splice(i,1);save(true);renderQueue()}
@@ -775,7 +828,7 @@ async function fetchArchiveBook(id){
   const md=j.metadata||{};
   const files=(j.files||[]).filter(f=>/\.(mp3|m4a|ogg)$/i.test(f.name)&&!/\.zip$/i.test(f.name));
   const byKey=new Map();
-  for(const f of files){const kbm=f.name.match(/_(\d+)kb(?=\.)/i);const kb=kbm?parseInt(kbm[1]):0;const key=f.name.toLowerCase().replace(/_\d+kb(?=\.)/,"").replace(/\.(mp3|m4a|ogg)$/,"");const score=kb||256;const cur=byKey.get(key);if(!cur||score>cur.score)byKey.set(key,{f,score})}
+  for(const f of files){const kbm=f.name.match(/_(\d+)kb(?=\.)/i);const kb=kbm?parseInt(kbm[1]):0;const key=f.name.toLowerCase().replace(/_\d+kb(?=\.)/,"").replace(/\.(mp3|m4a|ogg)$/,"");const score=kb===64?300:(kb?200:256);const cur=byKey.get(key);if(!cur||score>cur.score)byKey.set(key,{f,score})}
   const chosen=[...byKey.values()].map(x=>x.f).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
   if(!chosen.length)return null;
   return {slug:"ia-"+id,title:md.title||id,author:md.creator||"",cover:"https://archive.org/services/img/"+id,
@@ -926,7 +979,8 @@ async function megaWelib(){
  const q=(($("#megaQ")||{}).value||"").trim();if(!q)return toast("पहले naam likhein 🔎");
  megaStatus("⏳ WeLib (welib.gl) par discovery khoj rahe hain…");
  const items=await fetchWelib(q);megaState.items=items;renderMega();
- megaStatus(items.length?("✅ WeLib discovery: "+items.length+" titles mile — ↗ se WeLib khulega, 🔎 Legal Copy se yahin legal source milega।"):"WeLib direct nahi khula (bot protection) — upar ↗ WeLib button se seedha wahan khojein, phir title wapas yahan Mega Search karein।");
+ if(items.length)megaStatus("✅ WeLib discovery: "+items.length+" titles mile — ↗ se WeLib khulega, 🔎 Legal Copy se yahin legal source milega।");
+ else{window.open("https://welib.gl/search?q="+encodeURIComponent(q),"_blank");megaStatus("↗ WeLib search naye tab me khul gayi (idhar bot protection hai) — wahan mili kitab ka naam/title yahan Mega Search me daalne se uski legal copy yahin khulegi।")}
 }
 function megaLegal(i){const it=megaState.items[i];if(it)megaSearch(it.title+" "+(it.author||""),true)}
 function importMegaItem(it,chapters){
@@ -968,8 +1022,32 @@ function saveMega(i,list){
  save();toast(list==="wishlist"?"❤️ Wishlist me save (summary ke saath)":"📖 To-Read (Pending) me save");
 }
 
+/* ---------- ◐ Minimal focus mode + one-click ---------- */
+function renderOneClick(){
+ const lb=$("#oneListenBtn"),rb=$("#oneReadBtn");if(!lb||!rb)return;
+ const lt=S.lastTrack;lb.textContent=lt?("🎧 "+String(lt.title).slice(0,34)+" — सुनें"):"🎧 BBC Hindi — अभी सुनें";
+ const bk=S.lastReadId?getBook(S.lastReadId):null;rb.textContent=bk?("📖 "+bk.title.split("—")[0].trim().slice(0,30)+" — पढ़ें"):"📖 ईदगाह — पढ़ें";
+}
+function oneClickListen(){
+ if(S.lastTrack&&S.lastTrack.audio){if(!S.queue.some(q=>q.id===S.lastTrack.id)&&S.queue.length<60)enqueue({...S.lastTrack});setTrack({...S.lastTrack},true);toast("🎧 One-click listening shuru")}
+ else playShow("real1");
+}
+function oneClickRead(){
+ let id=(S.lastReadId&&getBook(S.lastReadId))?S.lastReadId:null;
+ if(!id){const pe=Object.entries(S.progress||{}).find(([k,p])=>p.pct>0&&getBook(k));id=pe?pe[0]:"b0"}
+ openBook(id);
+}
+function toggleMinimal(force,silent){
+ const on=(typeof force==="boolean")?force:!document.body.classList.contains("minimal");
+ document.body.classList.toggle("minimal",on);
+ S.settings=S.settings||{};S.settings.minimal=on;save(true);
+ const b=$("#minimalBtn");if(b){b.setAttribute("aria-pressed",on?"true":"false");b.textContent=on?"◐ Minimal ON":"◐ Minimal"}
+ if(!silent)toast(on?"✨ Minimal ON — bas padho-suno, baaki clutter gayab":"Minimal OFF — poora dashboard wapas");
+}
+function applyMinimal(){if(S.settings&&S.settings.minimal)toggleMinimal(true,true)}
+
 /* ---------- init ---------- */
-function refreshAll(){renderHome();renderBooks();renderBest();renderPodFilters();renderPods();renderLib();renderHighlights();renderHabit();renderWatch()}
+function refreshAll(){renderHome();renderBooks();renderBest();renderPodFilters();renderPods();renderLib();renderHighlights();renderHabit();renderWatch();renderDownloads();renderOneClick()}
 function init(){
  document.documentElement.style.setProperty("--accent",S.settings.accent||"#C2410C");
  document.documentElement.dataset.theme=S.settings.theme||"light";$("#themeBtn").textContent=S.settings.theme==="dark"?"☀️":"🌙";
@@ -979,7 +1057,7 @@ function init(){
  $("#featureList").innerHTML=FEATURES100.map((f,i)=>`<div><b>${i+1}.</b> ${esc(f)}</div>`).join("")+`<div style="background:#FEF3C7;border-color:#FCD34D">➕ <b>और हर हफ़्ते:</b> नई किताबें/podcasts Catalogue में जुड़ते रहते हैं — कभी मत रुकिए!</div>`;
  drawQuote();
  $("#reader").dataset.rt=S.settings.rt||"paper";
- if(!S.realPodsTs||Date.now()-S.realPodsTs>6*3600*1000)setTimeout(()=>pullRealPodcasts(false),900);
+ applyMinimal();renderOneClick();if(!S.realPodsTs||Date.now()-S.realPodsTs>6*3600*1000)setTimeout(()=>pullRealPodcasts(false),900);
  toast("📚 स्वागत है PadhoSuno में! हिंदी किताब चुनकर ▶ पढ़ें, या PDF upload करें");
 }
 init();

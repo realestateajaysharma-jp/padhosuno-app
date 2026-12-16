@@ -20,6 +20,7 @@
   <div class="topactions">
     <button class="iconbtn" id="langBtn" title="हिंदी / English UI">हिं</button>
     <button class="iconbtn" id="themeBtn" title="Dark / Light">🌙</button>
+    <button class="pillbtn" id="minimalBtn" aria-pressed="false" onclick="toggleMinimal()" title="Minimal / Focus mode — clutter gayab, bas padho-suno">◐ Minimal</button>
     <button class="pillbtn accent" onclick="document.getElementById('fileInput').click()">＋ Upload PDF/Book</button>
     <button class="pillbtn" onclick="openModal('syncModal')">☁️ Free Sync</button>
   </div>
@@ -50,12 +51,16 @@
         <button class="bigbtn ghost" onclick="go('listen')">🎧 Podcast सुनें</button>
         <button class="bigbtn ghost" onclick="document.getElementById('fileInput').click()">⬆️ PDF Upload करें</button>
       </div>
+      <div class="oneClickRow">
+        <button class="bigbtn" id="oneListenBtn" onclick="oneClickListen()">🎧 सुनें</button>
+        <button class="bigbtn ghost" id="oneReadBtn" onclick="oneClickRead()">📖 पढ़ें</button>
+      </div>
       <div class="heroStats" id="heroStats"></div>
     </div>
     <div class="heroCard" id="dailyCard"></div>
   </div>
 
-  <div class="quickRow" id="quickActions"></div>
+  <div class="quickRow clutter" id="quickActions"></div>
 
   <h2 class="secTitle">▶️ Continue — जहाँ छोड़ा था <button class="linkbtn" onclick="go('library')">सभी देखें →</button></h2>
   <div class="shelf" id="continueShelf"></div>
@@ -67,15 +72,15 @@
   <div class="shelf" id="homeBestBooks"></div>
 
   <div class="duoGrid">
-    <div class="panel" id="dohaPanel"></div>
-    <div class="panel" id="wordPanel"></div>
+    <div class="panel clutter" id="dohaPanel"></div>
+    <div class="panel clutter" id="wordPanel"></div>
   </div>
 
   <h2 class="secTitle">🎙️ Trending Podcasts — पॉडकास्ट <button class="linkbtn" onclick="go('listen')">सभी सुनें →</button></h2>
   <div class="shelf" id="trendingPods"></div>
 
-  <h2 class="secTitle">📖 Series-wise Shelves — सीरीज़ अनुसार</h2>
-  <div id="seriesShelves"></div>
+  <h2 class="secTitle clutter">📖 Series-wise Shelves — सीरीज़ अनुसार</h2>
+  <div id="seriesShelves" class="clutter"></div>
 
   <h2 class="secTitle">🎯 आज का Habit लक्ष्य <button class="linkbtn" onclick="go('habit')">Habit Dashboard →</button></h2>
   <div class="panel habitQuick" id="homeHabit"></div>
@@ -136,7 +141,8 @@
   <div class="panel"><h3>⏳ Pending Episodes — बाकी episodes <button class="miniBtn" style="float:right" onclick="pullAllEpisodes()">🔄 सभी Episodes Pull करें</button></h3><div id="pendingEps"></div></div>
   <h2 class="secTitle">📻 Audiobooks — कोई भी किताब सुनो (Text-to-Speech, हिंदी आवाज़)</h2>
   <div class="shelf" id="audiobookShelf"></div>
-  <div class="panel"><h3>🎵 My Queue / मेरी Playlist</h3><div id="queueList"><p class="muted">Queue खाली है — किसी episode पर “＋ Queue” दबाएँ।</p></div></div>
+  <div class="panel"><h3>🎵 My Queue / मेरी Playlist</h3><div id="queueList"><p class="muted">Queue खाली है — किसी episode पर “＋ Queue” दबाएँ।</p></div>
+  <h3 style="margin-top:16px">⬇ Downloaded — Offline (Background)</h3><div id="downloadedList"><p class="muted small">अभी कुछ download नहीं — episode/chapter पर ⬇ दबाएँ, background me cache hoga aur bina internet chalega।</p></div></div>
 </section>
 
 <!-- ============ LIBRARY ============ -->
@@ -190,7 +196,7 @@
     <div class="panel"><h3>⏱️ Focus Timer (Pomodoro)</h3><div id="pomodoro"></div></div>
     <div class="panel"><h3>⚡ Speed-Reading Trainer</h3><p class="muted">शब्द तेज़ी से flash होंगे — आँखें स्थिर, दिमाग तेज़।</p><div id="speedTrainer"></div></div>
   </div>
-  <div class="panel"><h3>✨ 100+ Features — सब कुछ एक ही App में</h3><div id="featureList" class="featureGrid"></div></div>
+  <div class="panel clutter"><h3>✨ 100+ Features — सब कुछ एक ही App में</h3><div id="featureList" class="featureGrid"></div></div>
 </section>
 
 <!-- ============ LIVE LIBRARY 1000+ ============ -->
@@ -268,7 +274,7 @@
   <p class="muted small">Video नहीं चल रहा? कभी-कभी owner embed रोकता है — तब ↗ बटन से सीधे YouTube/Instagram में देखें।</p>
 </div></div>
 
-<footer>
+<footer class="clutter">
   <p>📚 <b>PadhoSuno</b> — Free forever. किताबें public-domain / open-access स्रोतों (Project Gutenberg, Internet Archive, Wikisource) से जुड़ी हैं; PDF/EPUB आप खुद upload करते हैं, इसलिए कोई copyright या subscription issue नहीं।</p>
   <p class="muted">Data आपके browser (localStorage) में save होता है • Free Sync code से दूसरे device पर ले जाएँ • Made for Hindi + English readers ❤️</p>
 </footer>

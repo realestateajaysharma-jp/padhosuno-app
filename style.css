@@ -247,3 +247,15 @@ footer{text-align:center;padding:28px 20px 12px;font-size:13px;max-width:920px;m
  main{padding:0 14px 40px}
  .brand small{display:none}
 }
+/* ---- one-click row + minimal focus mode ---- */
+.oneClickRow{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 6px}
+.oneClickRow .bigbtn{flex:1;min-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#minimalBtn[aria-pressed="true"]{background:linear-gradient(135deg,var(--accent),var(--gold));color:#fff;border-color:transparent;box-shadow:0 8px 20px color-mix(in srgb,var(--accent) 35%,transparent)}
+body.minimal .clutter{display:none!important}
+body.minimal .pageHead p,body.minimal .freeBadge,body.minimal .heroStats,body.minimal footer,body.minimal .filterBar,body.minimal .heroBtns{display:none!important}
+body.minimal #mainNav button span{display:none}
+body.minimal .starBar,body.minimal .statusSel,body.minimal .cardBtns .miniBtn:not(.play),body.minimal .bookMeta small{display:none!important}
+body.minimal .panel p.muted.small,body.minimal .panel .small{display:none!important}
+body.minimal .hero{padding:30px}
+body.minimal .secTitle{margin-top:26px}
+body.minimal .cover .genre{opacity:.7}
