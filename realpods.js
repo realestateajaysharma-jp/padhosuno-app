@@ -265,5 +265,195 @@ const REAL_FALLBACK=[
    "#134E4A",
    "#0F766E"
   ]
+ },
+ {
+  "title": "Sadhguru — Of Mystics and Mistakes",
+  "host": "The Sadhguru Podcast - Of Mystics and Mistakes",
+  "cat": "Dharma",
+  "lang": "en",
+  "desc": "Sadhguru, founder of Isha Foundation is a yogi, mystic and spiritual master with a difference. An arresting blend of profundity and pragmatism, his life and work serve as",
+  "icon": "🕉️",
+  "feed": "https://feeds.megaphone.fm/ISHAFOUNDATIONINC6546953794",
+  "episodes": [
+   {
+    "title": "Be Absolutely Selfish! #DailyWisdom",
+    "audio": "https://traffic.megaphone.fm/ISHAFOUNDATIONINC4033378460.mp3",
+    "dur": "105",
+    "id": "real8_e1",
+    "showId": "real8"
+   },
+   {
+    "title": "#1571 - Power of Kundalini Yoga",
+    "audio": "https://traffic.megaphone.fm/ISHAFOUNDATIONINC7794439417.mp3",
+    "dur": "727",
+    "id": "real8_e2",
+    "showId": "real8"
+   },
+   {
+    "title": "Why Sadhguru Drives His Own Car #DailyWisdom",
+    "audio": "https://traffic.megaphone.fm/ISHAFOUNDATIONINC6370467015.mp3",
+    "dur": "97",
+    "id": "real8_e3",
+    "showId": "real8"
+   }
+  ],
+  "audio": "https://traffic.megaphone.fm/ISHAFOUNDATIONINC4033378460.mp3",
+  "id": "real8",
+  "colors": [
+   "#7C2D12",
+   "#EA580C"
+  ]
+ },
+ {
+  "title": "Ramayan Aaj Ke Liye — Kavita Paudwal",
+  "host": "Ramayan Aaj ke Liye with Kavita Paudwal",
+  "cat": "Dharma",
+  "lang": "hi",
+  "desc": "Are you fascinated by the stories and mythology of ancient India? Do you want to learn more about the epic tale of Ramayana and its relevance to modern-day life? Then you",
+  "icon": "🏹",
+  "feed": "https://feeds.simplecast.com/Nb8ji603",
+  "episodes": [
+   {
+    "title": "श्री राम द्वारा वर्षा ऋतु का विवरण",
+    "audio": "https://traffic.megaphone.fm/HTMEDIALTD8256842843.mp3?updated=1739284963",
+    "dur": "494",
+    "id": "real9_e1",
+    "showId": "real9"
+   },
+   {
+    "title": "किष्किंधा में हुआ सुग्रीव का राज्याभिषेक",
+    "audio": "https://traffic.megaphone.fm/HTMEDIALTD3656718097.mp3?updated=1739284964",
+    "dur": "513",
+    "id": "real9_e2",
+    "showId": "real9"
+   },
+   {
+    "title": "बाली का अंतिम संस्कार",
+    "audio": "https://traffic.megaphone.fm/HTMEDIALTD7876102795.mp3?updated=1739284964",
+    "dur": "388",
+    "id": "real9_e3",
+    "showId": "real9"
+   }
+  ],
+  "audio": "https://traffic.megaphone.fm/HTMEDIALTD8256842843.mp3?updated=1739284963",
+  "id": "real9",
+  "colors": [
+   "#92400E",
+   "#F59E0B"
+  ]
+ },
+ {
+  "title": "Mahabharat Hindi Podcast — Atul Purohit",
+  "host": "Mahabharat Hindi Podcast",
+  "cat": "Dharma",
+  "lang": "hi",
+  "desc": "This will be a podcast of Mahabharat narrated by Atul Purohit in Hindi. I will also talk about the life of Krishna and include content from Srimad Bhagwat and Gita.",
+  "icon": "♟️",
+  "feed": "https://anchor.fm/s/1020b1e60/podcast/rss",
+  "episodes": [
+   {
+    "title": "052 – अनुगीता और आश्रमवासिक पर्व: वन की ओर",
+    "audio": "https://traffic.megaphone.fm/APO2694243508.mp3",
+    "dur": "00:10:22",
+    "id": "real10_e1",
+    "showId": "real10"
+   },
+   {
+    "title": "051 – अश्वमेध यज्ञ 4: आधा सुनहरा नेवला",
+    "audio": "https://traffic.megaphone.fm/APO3922468825.mp3",
+    "dur": "00:11:17",
+    "id": "real10_e2",
+    "showId": "real10"
+   },
+   {
+    "title": "050 – अश्वमेध यज्ञ 3: अर्जुन की मृत्यु",
+    "audio": "https://traffic.megaphone.fm/APO7816374974.mp3",
+    "dur": "00:08:37",
+    "id": "real10_e3",
+    "showId": "real10"
+   }
+  ],
+  "audio": "https://traffic.megaphone.fm/APO2694243508.mp3",
+  "id": "real10",
+  "colors": [
+   "#312E81",
+   "#4F46E5"
+  ]
+ },
+ {
+  "title": "Sutradhar — ShriRam Katha",
+  "host": "Shri Ram katha",
+  "cat": "Dharma",
+  "lang": "hi",
+  "desc": "Sutradhar brings to you ShriRam Katha based on the Ramayana composed by Maharshi Valmiki. We will cover stories from Shriram's birth till his killing of Ravan to rescue h",
+  "icon": "🪷",
+  "feed": "https://feeds.megaphone.fm/ISP6835395008",
+  "episodes": [
+   {
+    "title": "All about Ranbhoomi - Kurukshetra Boardgame",
+    "audio": "https://traffic.megaphone.fm/ISP1683790083.mp3?updated=1707841491",
+    "dur": "3765",
+    "id": "real11_e1",
+    "showId": "real11"
+   },
+   {
+    "title": "रावण वध",
+    "audio": "https://traffic.megaphone.fm/ISP3097209689.mp3?updated=1707841491",
+    "dur": "482",
+    "id": "real11_e2",
+    "showId": "real11"
+   },
+   {
+    "title": "कुम्भ-निकुम्भ वध",
+    "audio": "https://traffic.megaphone.fm/ISP1476739285.mp3?updated=1707841492",
+    "dur": "220",
+    "id": "real11_e3",
+    "showId": "real11"
+   }
+  ],
+  "audio": "https://traffic.megaphone.fm/ISP1683790083.mp3?updated=1707841491",
+  "id": "real11",
+  "colors": [
+   "#881337",
+   "#E11D48"
+  ]
+ },
+ {
+  "title": "NPR Up First",
+  "host": "Up First from NPR",
+  "cat": "News",
+  "lang": "en",
+  "desc": "NPR's Up First is the news you need to start your day. The three biggest stories of the day, with reporting and analysis from NPR News — in 10 minutes. Available weekdays",
+  "icon": "📰",
+  "feed": "https://feeds.npr.org/510318/podcast.xml",
+  "episodes": [
+   {
+    "title": "Trump Xi Meeting At G20, Comey Prosecution Fails Again, SCOTUS Ten Commandments",
+    "audio": "https://prfx.byspotify.com/e/play.podtrac.com/npr-510318/npr.simplecastaudio.com/d52bee4a-b10a-40f8-9417-45064e6b8632/episodes/83bfd95b-b427-4171-aca2-1ecda38b6599/audio/128/default.mp3?awCollectionId=d52bee4a-b10a-40f8-9417-45064e6b8632&awEpisodeId=83bfd95b-b427-4171-aca2-1ecda38b6599&feed=HMwRVgVt&t=podcast&e=nx-s1-6079599&p=510318&d=838&size=13420295",
+    "dur": "838",
+    "id": "real12_e1",
+    "showId": "real12"
+   },
+   {
+    "title": "Trump's G20 At Doral, Congress' Unfinished Business, WH Hearing On Fed Governor Cook",
+    "audio": "https://prfx.byspotify.com/e/play.podtrac.com/npr-510318/npr.simplecastaudio.com/d52bee4a-b10a-40f8-9417-45064e6b8632/episodes/cb7146f2-dc9a-446a-b5f6-33d466b4e8e8/audio/128/default.mp3?awCollectionId=d52bee4a-b10a-40f8-9417-45064e6b8632&awEpisodeId=cb7146f2-dc9a-446a-b5f6-33d466b4e8e8&feed=HMwRVgVt&t=podcast&e=nx-s1-6077990&p=510318&d=849&size=13600017",
+    "dur": "849",
+    "id": "real12_e2",
+    "showId": "real12"
+   },
+   {
+    "title": "More Americans are dying from heat. NPR finds the U.S. underestimates the number",
+    "audio": "https://prfx.byspotify.com/e/play.podtrac.com/npr-510318/npr.simplecastaudio.com/d52bee4a-b10a-40f8-9417-45064e6b8632/episodes/c6b37180-41b6-416e-8929-b345808433e0/audio/128/default.mp3?awCollectionId=d52bee4a-b10a-40f8-9417-45064e6b8632&awEpisodeId=c6b37180-41b6-416e-8929-b345808433e0&feed=HMwRVgVt&t=podcast&e=nx-s1-6075591&p=510318&d=1551&size=24823100",
+    "dur": "1551",
+    "id": "real12_e3",
+    "showId": "real12"
+   }
+  ],
+  "audio": "https://prfx.byspotify.com/e/play.podtrac.com/npr-510318/npr.simplecastaudio.com/d52bee4a-b10a-40f8-9417-45064e6b8632/episodes/83bfd95b-b427-4171-aca2-1ecda38b6599/audio/128/default.mp3?awCollectionId=d52bee4a-b10a-40f8-9417-45064e6b8632&awEpisodeId=83bfd95b-b427-4171-aca2-1ecda38b6599&feed=HMwRVgVt&t=podcast&e=nx-s1-6079599&p=510318&d=838&size=13420295",
+  "id": "real12",
+  "colors": [
+   "#111827",
+   "#0F766E"
+  ]
  }
 ];

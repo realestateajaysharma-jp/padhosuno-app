@@ -1,7 +1,7 @@
 /* PadhoSuno — modern redesign (Libby × Apple Books × Apple Podcasts × Kindle) */
 :root{
  --bg:#F5F3EF;--bg2:#ECE7DD;--card:#FFFFFF;--ink:#15171B;--muted:#6F7683;--line:#E5E0D5;
- --accent:#C2410C;--accent2:#0F766E;--gold:#D97706;
+ --accent:#8B5CF6;--accent2:#0F766E;--gold:#EC4899;
  --glass:rgba(255,255,255,.78);--shadow:0 18px 45px rgba(31,24,10,.14);--shadow-sm:0 6px 22px rgba(31,24,10,.10);
  --radius:22px;
 }
@@ -391,3 +391,16 @@ body.noTrack{padding-bottom:96px}
 #mobileTabs{transition:transform .35s cubic-bezier(.3,.8,.3,1),opacity .3s}
 body.tabsHidden #mobileTabs{transform:translateY(190%);opacity:0;pointer-events:none}
 body.tabsHidden #playerBar{bottom:calc(12px + env(safe-area-inset-bottom))}
+/* audit polish: flat type, streak pill, speed chips, dharma, reader zen */
+body .pageHead h1{font-family:Inter,"Noto Sans Devanagari",sans-serif;font-weight:800;letter-spacing:-.02em}
+.streakPill{background:rgba(245,158,11,.15);color:#F59E0B;border:1px solid rgba(245,158,11,.35);font-weight:800;font-size:12px;padding:8px 11px;border-radius:99px;white-space:nowrap}
+.speedChips{display:flex;gap:6px}
+.speedChips button{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.18);color:#fff;font-weight:800;font-size:12px;padding:8px 12px;border-radius:99px}
+#reader .readerTop,#reader .readerBottom{transition:opacity .4s}
+#reader.zen .readerTop,#reader.zen .readerBottom{opacity:0;pointer-events:none}
+#jaapBtn{width:148px;height:148px;border-radius:50%;border:none;background:radial-gradient(circle at 35% 30%,var(--gold),var(--accent));color:#fff;font-size:46px;font-weight:900;box-shadow:0 18px 40px rgba(0,0,0,.35);cursor:pointer;transition:transform .08s}
+#jaapBtn:active{transform:scale(.96)}
+#medCircle{width:148px;height:148px;margin:10px auto;border-radius:50%;background:radial-gradient(circle at 35% 30%,#14B8A6,#7C3AED);display:flex;align-items:center;justify-content:center;font-size:52px;color:#fff;box-shadow:0 18px 40px rgba(0,0,0,.3)}
+#medCircle.breathe{animation:medBreathe 12s ease-in-out infinite}
+@keyframes medBreathe{0%{transform:scale(1)}33%{transform:scale(1.15)}66%{transform:scale(1.15)}100%{transform:scale(1)}}
+.mantraRow .grow b{font-family:"Noto Serif Devanagari",serif}

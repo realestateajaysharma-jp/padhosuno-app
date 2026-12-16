@@ -7,8 +7,8 @@ let toastT;function toast(m){const t=$("#toast");t.textContent=m;t.classList.add
 
 /* ---------- state ---------- */
 let S;
-const DEF={progress:{},lists:{wishlist:[],toread:[],tolisten:[],done:[]},highlights:[],myBooks:[],customPods:[],queue:[],bookmarks:{},podProg:{},epDone:{},extraEps:{},realPods:null,realPodsTs:0,aazSaved:[],downloads:{},recentSearches:[],lastReadId:null,lastTrack:null,yt:[],ig:[],habit:{log:{},goal:30,checks:{}},settings:{theme:"dark",minimal:true,accent:"#C2410C",rt:"paper",fs:19,lh:17,w:76,font:"serif",mode:"scroll",bright:100},finishedCount:0,secToday:0};
-function load(){try{S={...structuredClone(DEF),...JSON.parse(localStorage.getItem("padhosuno_v2")||"{}")};S.lists={...structuredClone(DEF.lists),...(S.lists||{})};S.habit={...structuredClone(DEF.habit),...(S.habit||{})};S.settings={...DEF.settings,...(S.settings||{})}}catch(e){S=structuredClone(DEF)}}
+const DEF={progress:{},lists:{wishlist:[],toread:[],tolisten:[],done:[]},highlights:[],myBooks:[],customPods:[],queue:[],bookmarks:{},podProg:{},epDone:{},extraEps:{},realPods:null,realPodsTs:0,aazSaved:[],downloads:{},recentSearches:[],recentPlayed:[],jaap:{c:0,total:0,malas:0},lastReadId:null,lastTrack:null,yt:[],ig:[],habit:{log:{},goal:30,checks:{}},settings:{theme:"dark",minimal:true,accent:"#8B5CF6",rt:"paper",fs:19,lh:17,w:76,font:"serif",mode:"scroll",bright:100},finishedCount:0,secToday:0};
+function load(){try{S={...structuredClone(DEF),...JSON.parse(localStorage.getItem("padhosuno_v2")||"{}")};S.lists={...structuredClone(DEF.lists),...(S.lists||{})};S.habit={...structuredClone(DEF.habit),...(S.habit||{})};S.settings={...DEF.settings,...(S.settings||{})};if(S.settings.accent==="#C2410C")S.settings.accent="#8B5CF6"}catch(e){S=structuredClone(DEF)}}
 function save(silent){try{localStorage.setItem("padhosuno_v2",JSON.stringify(S));if(!silent){const el=$("#syncStatus");if(el)el.textContent="✓ Saved "+new Date().toLocaleTimeString()+" — this device (auto-sync local). Use Sync Code for other devices."}}catch(e){toast("⚠️ Storage full — थोड़ी बड़ी uploaded किताबें कम करें या Backup download करें")}}
 load();
 function myBook(id){return S.myBooks.find(b=>b.id===id)}
@@ -31,7 +31,7 @@ function statusSelect(id){const cur=currentStatus(id);return `<select class="sta
 
 /* ---------- navigation ---------- */
 let libTab="continue",bookFilter="सभी",podFilter="सभी",searchQ="";
-function go(v){$$(".view").forEach(x=>x.classList.toggle("active",x.id==="view-"+v));$$("#mainNav button").forEach(b=>b.classList.toggle("active",b.dataset.nav===v));$$("#mobileTabs button").forEach(b=>b.classList.toggle("active",b.dataset.mtab===(v==="live"?"search":v)));window.scrollTo({top:0,behavior:"smooth"});if(v==="library")renderLib();if(v==="highlights")drawQuote();if(v==="habit")renderHabit();if(v==="watch")renderWatch();if(v==="live"&&!live.items.length)fetchLive(1);if(v==="books")renderBest();if(v==="listen"){renderAazSaved();if(typeof aazState!=="undefined"&&!aazState.loaded){aazState.loaded=true;aazLoadFeatured()}}}
+function go(v){$$(".view").forEach(x=>x.classList.toggle("active",x.id==="view-"+v));$$("#mainNav button").forEach(b=>b.classList.toggle("active",b.dataset.nav===v));$$("#mobileTabs button").forEach(b=>b.classList.toggle("active",b.dataset.mtab===(v==="live"?"search":v)));window.scrollTo({top:0,behavior:"smooth"});if(v==="library")renderLib();if(v==="highlights")drawQuote();if(v==="habit")renderHabit();if(v==="watch")renderWatch();if(v==="live"&&!live.items.length)fetchLive(1);if(v==="books")renderBest();if(v==="listen"){renderAazSaved();if(typeof aazState!=="undefined"&&!aazState.loaded){aazState.loaded=true;aazLoadFeatured()}renderDharma()}}
 function openModal(id){$("#"+id).classList.remove("hidden")}function closeModal(id){$("#"+id).classList.add("hidden")}
 $$(".modal").forEach(m=>m.addEventListener("click",e=>{if(e.target===m)m.classList.add("hidden")}));
 
@@ -48,7 +48,7 @@ function bookCard(b){const p=prog(b.id);const wished=inList("wishlist",b.id),tr=
  ${statusSelect(b.id)}
  <div class="cardBtns"><button class="miniBtn play" onclick="openBook('${b.id}')">▶ पढ़ें</button>
  <button class="miniBtn" onclick="openBook('${b.id}',true)">🎧 सुनें</button>
- <button class="miniBtn keepMini ${wished?"on":""}" onclick="toggleList('wishlist','${b.id}')">❤️</button>
+ <button class="miniBtn keepMini ${wished?"on":""}" onclick="toggleList('wishlist','${b.id}')">❤️</button><button class="miniBtn keepMini" title="Share" onclick="shareBook('${b.id}')">↗</button>
  <button class="miniBtn ${tr?"on":""}" onclick="toggleList('toread','${b.id}')">📖 TBR</button>
  ${b.src?`<a class="miniBtn" style="text-decoration:none" href="${b.src}" target="_blank" rel="noopener">⬇ Free</a>`:""}</div></div></div>`}
 function podCard(p){const isCustom=p.custom;const doneN=p.episodes.filter(e=>S.epDone&&S.epDone[e.id]).length;const donePct=p.episodes.length?Math.round(doneN/p.episodes.length*100):0;
@@ -79,7 +79,7 @@ function renderHome(){
  csEl.innerHTML=cRows||`<div class="empty" style="padding:16px"><div class="big">📭</div>अभी कुछ नहीं — कोई किताब खोलकर पढ़ना शुरू करें, progress यहाँ अपने-आप save होगा।<br><button class="pillbtn accent" style="margin-top:10px" onclick="go('books')">पहली किताब चुनें →</button></div>`;
  $("#trendingBooks").innerHTML=[...BOOKS].sort((a,b)=>b.rating-a.rating).slice(0,12).map(bookCard).join("");
  const pod=ALLPODS()[new Date().getDate()%ALLPODS().length];
- $("#trendingPods").innerHTML=ALLPODS().slice(0,10).map(podCard).join("");renderNewEps();renderTopFree();renderLatestCircles();renderShortcuts();
+ $("#trendingPods").innerHTML=ALLPODS().slice(0,10).map(podCard).join("");renderNewEps();renderTopFree();renderLatestCircles();renderShortcuts();renderRecent();
  const dohe=[["“बुरा जो देखन मैं चला, बुरा न मिलिया कोय।\nजो दिल खोजा आपना, मुझसे बुरा न कोय॥”","कबीर दास"],["“रहिमन धागा प्रेम का, मत तोड़ो चटकाय।\nटूटे से फिर ना जुरे, जुरे गाँठ पड़ि जाय॥”","रहीम"],["“तुलसी मीठे वचन ते, सुख उपजत चहुँ ओर।\nवशीकरण इक मंत्र है, तजि दे वचन कठोर॥”","तुलसीदास"]];
  const di=new Date().getDate()%dohe.length;window._dohe=dohe;const d=dohe[di];
  $("#dohaPanel").innerHTML=`<span class="kicker">🕊️ आज का दोहा</span><p style="font-family:'Noto Serif Devanagari',serif;font-size:19px;line-height:1.7;white-space:pre-line">${esc(d[0])}</p><p class="muted">— ${d[1]}</p><button class="pillbtn" onclick="saveDohaIdx(${di})">⭐ Save करें</button> <button class="pillbtn" onclick="quoteDohaIdx(${di})">🖼️ Quote बनाएँ</button>`;
@@ -118,6 +118,11 @@ const REAL_FEEDS=[
  {id:"real5",title:"TED Talks Daily",cat:"Ideas",lang:"en",icon:"💡",colors:["#991B1B","#EA580C"],feed:"https://feeds.acast.com/public/shows/67587e77c705e441797aff96"},
  {id:"real6",title:"Lex Fridman Podcast",cat:"Science",lang:"en",icon:"🤖",colors:["#111827","#7C3AED"],feed:"https://lexfridman.com/feed/podcast/"},
  {id:"real7",title:"Huberman Lab",cat:"Health",lang:"en",icon:"🧠",colors:["#134E4A","#0F766E"],feed:"https://feeds.megaphone.fm/hubermanlab"},
+ {id:"real8",title:"Sadhguru — Of Mystics and Mistakes",cat:"Dharma",lang:"en",icon:"🕉️",colors:["#7C2D12","#EA580C"],feed:"https://feeds.megaphone.fm/ISHAFOUNDATIONINC6546953794"},
+ {id:"real9",title:"Ramayan Aaj Ke Liye — Kavita Paudwal",cat:"Dharma",lang:"hi",icon:"🏹",colors:["#92400E","#F59E0B"],feed:"https://feeds.simplecast.com/Nb8ji603"},
+ {id:"real10",title:"Mahabharat Hindi Podcast — Atul Purohit",cat:"Dharma",lang:"hi",icon:"♟️",colors:["#312E81","#4F46E5"],feed:"https://anchor.fm/s/1020b1e60/podcast/rss"},
+ {id:"real11",title:"Sutradhar — ShriRam Katha",cat:"Dharma",lang:"hi",icon:"🪷",colors:["#881337","#E11D48"],feed:"https://feeds.megaphone.fm/ISP6835395008"},
+ {id:"real12",title:"NPR Up First",cat:"News",lang:"en",icon:"📰",colors:["#111827","#0F766E"],feed:"https://feeds.npr.org/510318/podcast.xml"},
 ];
 function fmtDurSec(x){x=String(x||"").trim();if(!x)return"";if(/^\d+$/.test(x)){const sec=+x,h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),ss=sec%60;return (h?h+":":"")+String(m).padStart(h?2:1,"0")+":"+String(ss).padStart(2,"0")}return x.slice(0,10)}
 function bbcHttps(u){if(!u)return u;if(u.includes("open.live.bbc.co.uk"))u=u.replace(/\/mediaset\/[^/]+\/proto\/http\//i,"/mediaset/audio-nondrm-download/proto/https/");if(u.startsWith("http://"))u="https://"+u.slice(7);return u}
@@ -508,7 +513,7 @@ function epTrack(ep,show){return {id:ep.id,title:ep.title,sub:show.title||"",ico
 function playEpisode(ep,show){const tr=epTrack(ep,show);if(!tr.audio)return toast("इस episode का audio link नहीं मिला");setTrack(tr,true);enqueue(tr,true)}
 function playShow(podId){const p=ALLPODS().find(x=>x.id===podId);if(!p||!p.episodes.length)return;playEpisode(p.episodes[0],{title:p.title,icon:p.icon,colors:p.colors,id:p.id,audio:p.audio})}
 async function setTrack(tr,play){
- PL.track=tr;document.body.classList.remove("noTrack");S.lastTrack={...tr};save(true);renderOneClick();
+ PL.track=tr;document.body.classList.remove("noTrack");S.lastTrack={...tr};S.recentPlayed=[{...tr},...(S.recentPlayed||[]).filter(x=>x.id!==tr.id)].slice(0,10);save(true);renderOneClick();renderRecent();
  audioEl.playbackRate=+($("#speedSel")?.value||1);
  $("#nowTitle").textContent=tr.title;$("#nowSub").textContent=tr.sub;$("#expTitle").textContent=tr.title;$("#expSub").textContent=tr.sub;
  $("#nowCover").textContent=tr.icon;$("#expCover").textContent=tr.icon;
@@ -519,6 +524,8 @@ async function setTrack(tr,play){
  let src=tr.audio;
  try{const cached=await getCachedAudio(tr.id);if(cached)src=cached}catch(e){}
  if(PL.track!==tr)return;
+ const _pct=tr.id&&S.podProg?S.podProg[tr.id]:0;
+ if(_pct&&_pct>2&&_pct<95){const _h=()=>{try{if(audioEl.duration>10)audioEl.currentTime=audioEl.duration*_pct/100}catch(e){}};audioEl.addEventListener("loadedmetadata",_h,{once:true})}
  audioEl.src=src;
  if(play)audioEl.play().then(()=>{paintPlay(false);$("#nowCover").classList.add("playing");$("#expCover").classList.add("playing")}).catch(()=>toast("▶ Play दबाएँ — browser ने auto-play रोका"));
 }
@@ -530,7 +537,7 @@ function togglePlay(){
  if(audioEl.paused){audioEl.play();paintPlay(false);$("#nowCover").classList.add("playing");$("#expCover").classList.add("playing")}
  else{audioEl.pause();paintPlay(true);$("#nowCover").classList.remove("playing");$("#expCover").classList.remove("playing")}}
 function seekTo(v){if(audioEl.duration)audioEl.currentTime=v/1000*audioEl.duration}
-function setSpeed(v){audioEl.playbackRate=+v;toast("⏩ Speed "+v+"×");updateNpTools()}
+function setSpeed(v){audioEl.playbackRate=+v;const sel=$("#speedSel");if(sel)[...sel.options].forEach(o=>{if(+o.value===+v)sel.value=o.value});toast("⏩ Speed "+v+"×");updateNpTools()}
 function setSleep(v){const m=+v;clearTimeout(PL._sleep);if(m>0){PL._sleep=setTimeout(()=>{audioEl.pause();$("#sleepSel").value="0";toast("🌙 Sleep timer — audio बंद हो गया. शुभ रात्रि!")},m*60000);toast("🌙 "+m+" min बाद बंद होगा")}}
 function cycleRepeat(){PL.repeat=!PL.repeat;$("#repeatBtn").textContent=PL.repeat?"🔂":"🔁";toast("Repeat "+(PL.repeat?"ON":"OFF"))}
 function toggleShuffle(){PL.shuffle=!PL.shuffle;$("#shuffleBtn").textContent=PL.shuffle?"🔀":"🔀";$("#shuffleBtn").style.opacity=PL.shuffle?"1":".45";toast("Shuffle "+(PL.shuffle?"ON":"OFF"))}
@@ -1049,7 +1056,7 @@ function saveMega(i,list){
 }
 
 function renderTodayBar(){
- const el=$("#todayBar");if(!el)return;
+ const el=$("#todayBar");if(!el)return;const _sp=$("#streakPill");if(_sp)_sp.textContent="🔥 "+streakNow();
  const today=S.habit.log[todayKey()]||0,goal=S.habit.goal||30,pct=Math.min(100,Math.round(today/goal*100));
  const inProg=Object.entries(S.progress||{}).filter(([k,pp])=>pp.pct>0&&!pp.finished&&getBook(k)).map(([k])=>getBook(k)).sort((a,b)=>(a.pages||9999)-(b.pages||9999))[0];
  const pend=(S.lists.toread||[]).map(getBook).filter(Boolean).sort((a,b)=>(a.pages||9999)-(b.pages||9999))[0];
@@ -1187,6 +1194,80 @@ function shareTrack(){const tr=PL.track;if(!tr)return;const txt=tr.title+" — "
 function cycleSpeed(){const opts=[0.75,1,1.25,1.5,1.75,2];const cur=audioEl.playbackRate||1;const nx=opts.find(x=>x>cur+0.01)||0.75;setSpeed(nx);const sel=$("#speedSel");if(sel){let done=false;[...sel.options].forEach(o=>{if(+o.value===nx){sel.value=nx;done=true}});if(!done)sel.selectedIndex=2}}
 function cycleSleep(){const opts=[0,10,15,30,60];const sel=$("#sleepSel");let cur=sel?+sel.value:0;let nx=opts[(opts.indexOf(cur)+1)%opts.length];if(nx===undefined)nx=10;if(sel)sel.value=nx;setSleep(nx);updateNpTools()}
 function updateNpTools(){try{const sb=$("#npSpeedBtn");if(sb)sb.innerHTML="⏩ "+(audioEl.playbackRate||1)+"×";const sl=$("#npSleepBtn");if(sl){const v=($("#sleepSel")||{}).value;sl.innerHTML="🌙 "+((v&&+v>0)?(v+" min"):"Sleep")}}catch(e){}}
+/* ---------- audit-pass features: recent, share, dharma, jaap, meditation ---------- */
+function renderRecent(){
+ const el=$("#recentList");if(!el)return;const list=S.recentPlayed||[];
+ el.innerHTML=list.length?list.slice(0,6).map((t,i)=>`<div class="contRow" onclick="resumeRecent(${i})"><div class="contThumb" style="background:linear-gradient(150deg,${(t.colors||["#7C2D12","#0F766E"])[0]},${(t.colors||["#7C2D12","#0F766E"])[1]})">${t.icon||"🎧"}</div><div class="grow"><b>${esc(t.title)}</b><small>${esc(t.sub||"")} • हाल में सुना</small></div><span class="contPill">▶ फिर सुनें</span></div>`).join(""):'<p class="muted small">अभी कुछ नहीं — पहला episode चलायें, यहाँ dikhega।</p>';
+}
+function resumeRecent(i){const t=(S.recentPlayed||[])[i];if(t)setTrack({...t},true)}
+function shareBook(id){
+ const b=getBook(id);if(!b)return;const txt=b.title+" — "+(b.author||"")+" (PadhoSuno)";
+ if(navigator.share){navigator.share({title:b.title,text:txt,url:b.src||location.href}).catch(()=>{})}else copyText(txt+" "+(b.src||location.href));
+}
+function promptInstall(){
+ if(window._dp){window._dp.prompt();window._dp=null;const ib=$("#installBtn");if(ib)ib.classList.add("hidden")}
+ else toast("📱 Browser menu (⋮) → Add to Home Screen / Install App dabayein");
+}
+const MANTRA_DATA=[
+ {t:"गायत्री मंत्र",txt:"ॐ भूर्भुवः स्वः। तत्सवितुर्वरेण्यं। भर्गो देवस्य धीमहि। धियो यो नः प्रचोदयात् ॥",mean:"ज्ञान और प्रकाश की प्रार्थना",r:3},
+ {t:"ॐ नमः शिवाय",txt:"ॐ नमः शिवाय। ॐ नमः शिवाय।",mean:"शिव को प्रणाम — मन की शांति",r:6},
+ {t:"महामृत्युंजय मंत्र",txt:"ॐ त्र्यम्बकं यजामहे सुगन्धिं पुष्टिवर्धनम्। उर्वारुकमिव बन्धनान्मृत्योर्मुक्षीय मामृतात् ॥",mean:"मृत्यु-भय से मुक्ति की प्रार्थना",r:3},
+ {t:"ॐ मणि पद्मे हूँ",txt:"ॐ मणि पद्मे हूँ।",mean:"करुणा और बुद्धि का मंत्र",r:9},
+ {t:"हनुमान चालीसा (आरंभ)",txt:"श्रीगुरु चरन सरोज रज, निज मनु मुकुरु सुधारि। बरनउँ रघुबर बिमल जसु, जो दायकु फल चारि ॥ जय हनुमान ज्ञान गुन सागर। जय कपीस तिहुँ लोक उजागर ॥",mean:"शक्ति और भक्ति का आरंभ",r:2},
+];
+let mantraPlaying=-1;
+function renderMantras(){
+ const el=$("#mantraList");if(!el)return;
+ el.innerHTML=MANTRA_DATA.map((m,i)=>`<div class="contRow mantraRow"><div class="contThumb" style="background:linear-gradient(150deg,#EA580C,#F59E0B)">🔔</div><div class="grow"><b>${esc(m.t)}</b><small>${esc(m.txt.split("।")[0])}… • ${esc(m.mean)}</small></div><button class="miniBtn play" onclick="playMantra(${i})">${mantraPlaying===i?"⏹ रोकें":"▶ सुनें"}</button></div>`).join("");
+}
+function playMantra(i){
+ if(mantraPlaying===i){stopMantra();return}
+ stopMantra();mantraPlaying=i;renderMantras();
+ try{
+  const m=MANTRA_DATA[i];const u=new SpeechSynthesisUtterance((m.txt+" ").repeat(m.r));
+  u.lang="hi-IN";u.rate=0.82;
+  const vs=speechSynthesis.getVoices();const v=vs.find(v=>v.lang&&v.lang.startsWith("hi"));if(v)u.voice=v;
+  u.onend=()=>{mantraPlaying=-1;renderMantras()};u.onerror=()=>{mantraPlaying=-1;renderMantras()};
+  speechSynthesis.speak(u);toast("🔔 "+m.t+" — साथ में जाप करें");
+ }catch(e){mantraPlaying=-1;renderMantras();toast("Is device par awaz uplabdh nahi")}
+}
+function stopMantra(){try{speechSynthesis.cancel()}catch(e){}mantraPlaying=-1}
+function jaapTap(){
+ S.jaap=S.jaap||{c:0,total:0,malas:0};
+ S.jaap.c++;S.jaap.total++;
+ if(navigator.vibrate)navigator.vibrate(8);
+ if(S.jaap.c>=108){S.jaap.c=0;S.jaap.malas++;if(navigator.vibrate)navigator.vibrate([40,70,40]);toast("📿 Mala poori! "+S.jaap.malas+" mala(s) • kul "+S.jaap.total+" jaap")}
+ save(true);updateJaapUI();
+}
+function resetJaap(){S.jaap=S.jaap||{c:0,total:0,malas:0};S.jaap.c=0;save(true);updateJaapUI();toast("Jaap counter reset")}
+function updateJaapUI(){
+ const b=$("#jaapBtn"),info=$("#jaapInfo");if(!b)return;const j=S.jaap||{c:0,total:0,malas:0};
+ b.textContent=j.c;if(info)info.textContent=j.c+"/108 • "+j.malas+" mala poori • kul "+j.total+" jaap";
+}
+let medState={mins:5,left:300,timer:null,running:false};
+function medBell(freq,dur){
+ try{const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)return;const ctx=new Ctx();const o=ctx.createOscillator(),g=ctx.createGain();o.type="sine";o.frequency.value=freq||528;g.gain.setValueAtTime(0.0001,ctx.currentTime);g.gain.exponentialRampToValueAtTime(0.18,ctx.currentTime+0.08);g.gain.exponentialRampToValueAtTime(0.0001,ctx.currentTime+(dur||1.6));o.connect(g);g.connect(ctx.destination);o.start();o.stop(ctx.currentTime+(dur||1.6));setTimeout(()=>ctx.close(),2500)}catch(e){}
+}
+function medSetMins(v){if(medState.running)return;medState.mins=+v||5;medState.left=medState.mins*60;medDisp()}
+function medDisp(){const e=$("#medTime");if(e)e.textContent=Math.floor(medState.left/60)+":"+String(medState.left%60).padStart(2,"0")}
+function medToggle(){
+ const btn=$("#medBtn"),circ=$("#medCircle");
+ if(medState.running){
+  clearInterval(medState.timer);medState.running=false;medState.left=medState.mins*60;medDisp();
+  if(circ)circ.classList.remove("breathe");if(btn)btn.textContent="▶ ध्यान शुरू करें";medBell(432,0.9);return;
+ }
+ medState.running=true;medBell(528,1.6);
+ if(circ)circ.classList.add("breathe");if(btn)btn.textContent="⏹ रोकें";
+ medState.timer=setInterval(()=>{
+  medState.left--;medDisp();
+  if(medState.left<=0){clearInterval(medState.timer);medState.running=false;if(circ)circ.classList.remove("breathe");if(btn)btn.textContent="▶ ध्यान शुरू करें";medBell(528,2.2);if(navigator.vibrate)navigator.vibrate([60,80,60]);toast("🧘 ध्यान पूरा — "+medState.mins+" min • शांति");medState.left=medState.mins*60;medDisp()}
+ },1000);
+}
+function renderDharma(){
+ const el=$("#dharmaShows");
+ if(el){const dh=ALLPODS().filter(p=>p.cat==="Dharma");el.innerHTML=dh.length?dh.map(podCard).join(""):'<p class="muted small">Dharma shows load ho rahe hain… 🔄 Pull Episodes dabayein।</p>'}
+ renderMantras();updateJaapUI();medDisp();
+}
 function renderOneClick(){
  const lb=$("#oneListenBtn"),rb=$("#oneReadBtn");if(!lb||!rb)return;
  const lt=S.lastTrack;lb.textContent=lt?("🎧 "+String(lt.title).slice(0,34)+" — सुनें"):"🎧 BBC Hindi — अभी सुनें";
@@ -1296,7 +1377,11 @@ function init(){
  $("#featureList").innerHTML=FEATURES100.map((f,i)=>`<div><b>${i+1}.</b> ${esc(f)}</div>`).join("")+`<div style="background:#FEF3C7;border-color:#FCD34D">➕ <b>और हर हफ़्ते:</b> नई किताबें/podcasts Catalogue में जुड़ते रहते हैं — कभी मत रुकिए!</div>`;
  drawQuote();
  $("#reader").dataset.rt=S.settings.rt||"paper";
- applyMinimal();renderOneClick();renderTodayBar();renderMegaRecent();pokeTabs();
+ applyMinimal();renderOneClick();renderTodayBar();renderMegaRecent();pokeTabs();renderDharma();
+ window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();window._dp=e;const ib=$("#installBtn");if(ib)ib.classList.remove("hidden")});
+ window.addEventListener("offline",()=>toast("📴 Offline — downloads aur cached kitabein chalengi"));
+ window.addEventListener("online",()=>toast("🌐 Back online"));
+ let _zenT=null;const _rs=$("#readerScroll");if(_rs){_rs.addEventListener("scroll",()=>{clearTimeout(_zenT);_zenT=setTimeout(()=>{if($("#reader").classList.contains("open"))$("#reader").classList.add("zen")},2500)},{passive:true});_rs.addEventListener("click",e=>{if(e.target&&!e.target.closest("button,a"))$("#reader").classList.remove("zen")})}
  try{if("mediaSession" in navigator){navigator.mediaSession.setActionHandler("play",()=>togglePlay());navigator.mediaSession.setActionHandler("pause",()=>togglePlay());navigator.mediaSession.setActionHandler("previoustrack",()=>prevTrack());navigator.mediaSession.setActionHandler("nexttrack",()=>nextTrack());navigator.mediaSession.setActionHandler("seekbackward",()=>seekBy(-30));navigator.mediaSession.setActionHandler("seekforward",()=>seekBy(30))}}catch(e){}
  document.addEventListener("keydown",e=>{if(e.target&&e.target.matches&&e.target.matches("input,textarea,select"))return;if(e.code==="Space"&&PL.track){e.preventDefault();togglePlay()}else if(e.key==="ArrowRight"&&!$("#reader").classList.contains("open"))seekBy(15);else if(e.key==="ArrowLeft"&&!$("#reader").classList.contains("open"))seekBy(-15)});if(!S.realPodsTs||Date.now()-S.realPodsTs>6*3600*1000)setTimeout(()=>pullRealPodcasts(false),900);
 }
