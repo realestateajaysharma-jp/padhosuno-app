@@ -312,6 +312,7 @@ img,iframe,video{max-width:100%}
 body.minimal .hero{background:transparent;box-shadow:none;color:var(--ink);padding:22px 2px 4px;overflow:visible}
 body.minimal .hero:before{display:none}
 body.minimal .heroCard{margin-top:6px}
+.dbDesc{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.45}
 /* ---- clean-up pass: no empty player, no cut buttons, Apple-square podcast art ---- */
 #playerBar{transition:transform .38s cubic-bezier(.3,.8,.3,1),opacity .3s}
 body.noTrack #playerBar{transform:translateY(170%);opacity:0;pointer-events:none}

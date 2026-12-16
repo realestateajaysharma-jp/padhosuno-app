@@ -106,6 +106,17 @@
     <label class="check"><input type="checkbox" id="onlyFreeFull" onchange="renderBooks()"> Full free text उपलब्ध</label>
     <span id="bookCount" class="muted"></span>
   </div>
+  <div class="panel" style="margin-bottom:14px">
+    <div class="headRow" style="margin-top:0"><h3 style="margin:0;font-family:'Noto Serif Devanagari',serif;font-size:19px">🌐 Live Database — लाखों किताबें सीधे Catalogue में</h3><span id="dbTotals" class="muted small"></span></div>
+    <div class="inlineForm">
+      <input id="dbQ" placeholder="🔍 Database me khojein — dracula, atomic habits, प्रेमचंद, sherlock…" style="flex:2" onkeydown="if(event.key==='Enter')dbSearch()">
+      <select id="dbSourceSel"><option value="mega">🔎 Mega (सभी sources)</option><option value="ol">🌐 Open Library</option><option value="gb">📖 Google Books</option><option value="ia">🗄️ Internet Archive</option><option value="aaz">🎧 Audiobooks (AudioAZ)</option></select>
+      <button class="pillbtn accent" onclick="dbSearch()">Database खोजें</button>
+      <button class="pillbtn hidden" id="dbBackBtn" onclick="dbBack()">← मेरी Catalogue</button>
+    </div>
+    <p id="dbStatus" class="muted small" style="margin:8px 0 2px">Phone me 170 curated किताबें ready hain; iske upar lakhon aur — naam likho, source chuno, results seedha neeche grid me aayenge। Summary card se hi khulegi, audiobook ▶ se chalegi, ❤️ se hamesha ke liye library me save hogi।</p>
+    <div class="rowbtns"><button class="miniBtn" onclick="dbSaveAll()">❤️ इस Page की सब Wishlist में डालें</button><button class="miniBtn hidden" id="dbNextBtn" onclick="dbNext()">और लायें (Next Page) →</button></div>
+  </div>
   <div class="panel" style="margin-bottom:8px">
     <div class="headRow" style="margin-top:0"><h2 style="margin:0;font-family:'Noto Serif Devanagari',serif">🏆 Best Books Suggestions — Business • Money • Finance</h2>
     <button class="pillbtn accent" onclick="addTopBusinessToWishlist()">❤️ Top 10 Wishlist में डालें</button></div>

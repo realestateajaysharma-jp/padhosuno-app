@@ -102,10 +102,11 @@ function addMinutes(m){S.habit.log[todayKey()]=(S.habit.log[todayKey()]||0)+m;sa
 /* ---------- books catalogue ---------- */
 function renderBookFilters(){const gs=["सभी",...new Set(BOOKS.map(b=>b.genre))];$("#bookFilters").innerHTML=gs.map(g=>`<button class="${bookFilter===g?"on":""}" onclick="bookFilter='${g}';renderBookFilters();renderBooks()">${esc(g)}</button>`).join("")}
 function renderBooks(){
+ if(typeof dbState!=="undefined"&&dbState.active&&megaState.items.length)return;
  const lang=$("#bookLangSel").value,sort=$("#bookSortSel").value,ff=$("#onlyFreeFull").checked,q=searchQ.toLowerCase();
  let list=BOOKS.filter(b=>(bookFilter==="सभी"||b.genre===bookFilter)&&(lang===""||b.lang===lang||(lang==="both"&&b.lang==="both"))&&(!ff||b.freeFull)&&(!q||(b.title+b.author+b.genre+b.series).toLowerCase().includes(q)));
  if(sort==="rate")list.sort((a,b)=>b.rating-a.rating);else if(sort==="az")list.sort((a,b)=>a.title.localeCompare(b.title));else if(sort==="short")list.sort((a,b)=>a.pages-b.pages);else if(sort==="new")list.reverse();else list.sort((a,b)=>b.rating-a.rating);
- $("#bookCount").textContent=list.length+" किताबें मिलीं";
+ $("#bookCount").textContent=list.length+" किताबें मिलीं • Library database: "+(BOOKS.length+S.myBooks.length)+" किताबें (curated + आपकी saved)";
  $("#booksGrid").innerHTML=list.length?list.map(bookCard).join(""):`<div class="empty"><div class="big">🔍</div>कुछ नहीं मिला — filter बदलकर देखें।</div>`;
 }
 /* ---------- podcasts ---------- */
@@ -945,7 +946,7 @@ function megaCard(it,i){
  return `<div class="bookCard" style="width:auto"><div class="liveCover" style="background:linear-gradient(150deg,${col[0]},${col[1]})">
  ${it.cover?`<img loading="lazy" src="${esc(it.cover)}" alt="${esc(it.title)} cover" onerror="this.remove()">`:""}
  <div class="fallback"><span style="font-size:9px;letter-spacing:.14em;font-weight:800;opacity:.9">${esc(MEGA_SRC_LABEL[it.source]||it.source)}</span><span class="ct">${esc(it.title)}</span>${it.author?`<span style="font-size:11px;opacity:.9">${esc(it.author)}</span>`:""}</div></div>
- <div class="bookMeta"><b>${esc(it.title)}</b><small>${esc(it.author||"")}${it.year?(" • "+it.year):""}${it.rating?(" • ★ "+it.rating):""}</small>
+ <div class="bookMeta"><b>${esc(it.title)}</b><small>${esc(it.author||"")}${it.year?(" • "+it.year):""}${it.rating?(" • ★ "+it.rating):""}</small>${it.desc?`<br><small class="dbDesc">${esc(it.desc)}</small>`:""}
  <div class="cardBtns">${btns}</div></div></div>`;
 }
 function renderMega(){const g=$("#megaGrid");if(g)g.innerHTML=megaState.items.length?megaState.items.map(megaCard).join(""):'<div class="empty"><div class="big">🔎</div>Upar naam likhkar Mega Khoj दबाएँ — chaaron legal sources ek saath khangale jayenge।</div>'}
@@ -974,23 +975,28 @@ async function fetchWelib(q){
    items.push({source:"welib",md5:m[1],title,author,cover,rating:rating||"",desc:"",srcUrl:"https://welib.gl/md5/"+m[1]});
   });return items.slice(0,12);}catch(e){return[]}
 }
-async function megaSearch(preset,skipWelib){
- const q=(typeof preset==="string"?preset:(($("#megaQ")||{}).value||"")).trim();
- if(typeof preset==="string"&&$("#megaQ"))$("#megaQ").value=preset;
- if(!q)return toast("पहले kitab/author ka naam likhein 🔎");
- S.recentSearches=[q,...(S.recentSearches||[]).filter(x=>x.toLowerCase()!==q.toLowerCase())].slice(0,8);save(true);renderMegaRecent();
- megaStatus("⏳ \""+esc(q)+"\" — Open Library + Google Books + Archive + AudioAZ + WeLib discovery khoj rahe hain…");
+async function fetchMegaItems(q,skipWelib){
+ let olTotal=0,gbTotal=0,iaTotal=0;
  const jobs=[
-  (async()=>{const r=await fetchTimeout("https://openlibrary.org/search.json?q="+encodeURIComponent(q)+"&fields=title,author_name,first_publish_year,cover_i,key,subject&limit=16",20000);const j=await r.json();return (j.docs||[]).map(d=>({source:"ol",title:d.title,author:(d.author_name||[]).join(", "),year:d.first_publish_year||"",pages:d.number_of_pages_median||0,cover:d.cover_i?("https://covers.openlibrary.org/b/id/"+d.cover_i+"-M.jpg"):"",desc:"",srcUrl:"https://openlibrary.org"+d.key,ol:d}))})(),
-  (async()=>{const r=await fetchTimeout("https://www.googleapis.com/books/v1/volumes?q="+encodeURIComponent(q)+"&maxResults=18&printType=books",20000);const j=await r.json();return ((j.items||[]).map(v=>{const vi=v.volumeInfo||{};return{source:"gb",title:vi.title||"",author:(vi.authors||[]).join(", "),year:(vi.publishedDate||"").slice(0,4),pages:vi.pageCount||0,cover:vi.imageLinks?(vi.imageLinks.thumbnail||"").replace(/^http:/,"https:"):"",desc:stripTags(vi.description||"").slice(0,600),srcUrl:vi.infoLink||""}}).filter(x=>x.title))})(),
-  (async()=>{const pr=new URLSearchParams({q:q+" AND mediatype:(texts OR audio)",output:"json",rows:"14"});pr.append("fl[]","identifier");pr.append("fl[]","title");pr.append("fl[]","creator");pr.append("fl[]","year");pr.append("fl[]","mediatype");pr.append("sort[]","downloads desc");const r=await fetchTimeout("https://archive.org/advancedsearch.php?"+pr.toString(),20000);const j=await r.json();return ((j.response&&j.response.docs)||[]).map(d=>({source:"ia",iaId:d.identifier,mediatype:d.mediatype||"",title:d.title||d.identifier,author:d.creator||"",year:d.year||"",cover:"https://archive.org/services/img/"+d.identifier,desc:"",srcUrl:"https://archive.org/details/"+d.identifier}))})(),
-  fetchAazItems(q),
+  (async()=>{const r=await fetchTimeout("https://openlibrary.org/search.json?q="+encodeURIComponent(q)+"&fields=title,author_name,first_publish_year,cover_i,key,subject&limit=16",20000);const j=await r.json();olTotal=j.numFound||0;return (j.docs||[]).map(d=>({source:"ol",title:d.title,author:(d.author_name||[]).join(", "),year:d.first_publish_year||"",pages:d.number_of_pages_median||0,cover:d.cover_i?("https://covers.openlibrary.org/b/id/"+d.cover_i+"-M.jpg"):"",desc:(d.subject||[]).slice(0,4).join(", "),srcUrl:"https://openlibrary.org"+d.key,ol:d}))})(),
+  (async()=>{const r=await fetchTimeout("https://www.googleapis.com/books/v1/volumes?q="+encodeURIComponent(q)+"&maxResults=18&printType=books",20000);const j=await r.json();gbTotal=j.totalItems||0;return ((j.items||[]).map(v=>{const vi=v.volumeInfo||{};return{source:"gb",title:vi.title||"",author:(vi.authors||[]).join(", "),year:(vi.publishedDate||"").slice(0,4),pages:vi.pageCount||0,cover:vi.imageLinks?(vi.imageLinks.thumbnail||"").replace(/^http:/,"https:"):"",desc:stripTags(vi.description||"").slice(0,600),srcUrl:vi.infoLink||""}}).filter(x=>x.title))})(),
+  (async()=>{const pr=new URLSearchParams({q:q+" AND mediatype:(texts OR audio)",output:"json",rows:"14"});pr.append("fl[]","identifier");pr.append("fl[]","title");pr.append("fl[]","creator");pr.append("fl[]","year");pr.append("fl[]","mediatype");pr.append("sort[]","downloads desc");const r=await fetchTimeout("https://archive.org/advancedsearch.php?"+pr.toString(),20000);const j=await r.json();iaTotal=(j.response&&j.response.numFound)||0;return ((j.response&&j.response.docs)||[]).map(d=>({source:"ia",iaId:d.identifier,mediatype:d.mediatype||"",title:d.title||d.identifier,author:d.creator||"",year:d.year||"",cover:"https://archive.org/services/img/"+d.identifier,desc:"",srcUrl:"https://archive.org/details/"+d.identifier}))})(),
+  (async()=>{let r=await fetchAazItems(q);if(!r.length){const fb=await archiveSearchItems(q);r=fb.map(x=>({source:"aaz",slug:x.slug,title:x.title,author:x.author,cover:x.cover,desc:"",srcUrl:"https://archive.org/details/"+x.slug.slice(3)}))}return r})(),
   skipWelib?Promise.resolve([]):fetchWelib(q),
  ];
  const res=await Promise.allSettled(jobs);let all=[];
  res.forEach(r=>{if(r.status==="fulfilled"&&Array.isArray(r.value))all.push(...r.value)});
  const seen=new Map(),ded=[];
  for(const it of all){const k=megaNorm(it.title)+"|"+megaNorm(it.author).split(" ")[0];if(seen.has(k)){const ex=seen.get(k);if(!ex.cover&&it.cover)ex.cover=it.cover;if(!ex.desc&&it.desc)ex.desc=it.desc;continue}seen.set(k,it);ded.push(it)}
+ return {items:ded,totals:{ol:olTotal,gb:gbTotal,ia:iaTotal,aaz:res[3].status==="fulfilled"?res[3].value.length:0,welib:res[4].status==="fulfilled"?res[4].value.length:0}};
+}
+async function megaSearch(preset,skipWelib){
+ const q=(typeof preset==="string"?preset:(($("#megaQ")||{}).value||"")).trim();
+ if(typeof preset==="string"&&$("#megaQ"))$("#megaQ").value=preset;
+ if(!q)return toast("पहले kitab/author ka naam likhein 🔎");
+ S.recentSearches=[q,...(S.recentSearches||[]).filter(x=>x.toLowerCase()!==q.toLowerCase())].slice(0,8);save(true);renderMegaRecent();
+ megaStatus("⏳ \""+esc(q)+"\" — Open Library + Google Books + Archive + AudioAZ + WeLib discovery khoj rahe hain…");
+ const r=await fetchMegaItems(q,skipWelib);const ded=r.items;
  megaState.items=ded;renderMega();
  const present=[...new Set(ded.map(x=>MEGA_SRC_LABEL[x.source]||x.source))].join(" • ");
  megaStatus(ded.length?("✅ "+ded.length+" results mile ("+present+")। 📖/▶ se legal copy yahin khulegi।"):"Koi result nahi mila — doosra spelling/naam try karein।");
@@ -1207,6 +1213,78 @@ function applyMinimal(){document.body.classList.add("minimal");document.body.cla
 let tabsIdleTimer=null;
 function pokeTabs(){document.body.classList.remove("tabsHidden");clearTimeout(tabsIdleTimer);if(window.matchMedia&&matchMedia("(max-width:640px)").matches){tabsIdleTimer=setTimeout(()=>document.body.classList.add("tabsHidden"),3000)}}
 ["touchstart","click","scroll"].forEach(ev=>document.addEventListener(ev,()=>pokeTabs(),{passive:true}));
+/* ---------- 🌐 Database directly in Books catalogue ---------- */
+let dbState={source:"mega",page:1,q:"",active:false,totals:{}};
+function dbStatus(t){const e=$("#dbStatus");if(e)e.innerHTML=t}
+function dbTotalsText(){
+ const t=dbState.totals||{};const parts=[];
+ if(t.ol)parts.push("Open Library: "+t.ol.toLocaleString("en-IN"));
+ if(t.gb)parts.push("Google Books: "+t.gb.toLocaleString("en-IN"));
+ if(t.ia)parts.push("Archive: "+t.ia.toLocaleString("en-IN"));
+ if(t.aaz)parts.push("AudioAZ: "+t.aaz);
+ if(t.welib)parts.push("WeLib discovery: "+t.welib);
+ const e=$("#dbTotals");if(e)e.textContent=parts.join(" • ");
+}
+function dbDedupeAppend(newItems){
+ const seen=new Map(megaState.items.map((x,i)=>[megaNorm(x.title)+"|"+megaNorm(x.author).split(" ")[0],i]));
+ for(const it of newItems){const k=megaNorm(it.title)+"|"+megaNorm(it.author).split(" ")[0];
+  if(seen.has(k)){const ex=megaState.items[seen.get(k)];if(!ex.cover&&it.cover)ex.cover=it.cover;if(!ex.desc&&it.desc)ex.desc=it.desc;continue}
+  seen.set(k,megaState.items.length);megaState.items.push(it)}
+}
+async function dbSearch(){
+ const q=(($("#dbQ")||{}).value||"").trim()||searchQ||"";
+ if(!q)return toast("पहले database me naam likhein 🔍");
+ dbState={source:($("#dbSourceSel")||{}).value||"mega",page:1,q:q,active:true,totals:{}};
+ megaState.items=[];
+ $("#dbBackBtn").classList.remove("hidden");
+ const nx=$("#dbNextBtn");if(nx)nx.classList.toggle("hidden",!["ol","gb","ia"].includes(dbState.source));
+ await fetchDbPage(false);
+}
+async function dbNext(){if(!dbState.active)return;dbState.page++;await fetchDbPage(true)}
+function dbBack(){
+ dbState.active=false;megaState.items=[];const bb=$("#dbBackBtn");if(bb)bb.classList.add("hidden");
+ const nx=$("#dbNextBtn");if(nx)nx.classList.add("hidden");
+ dbStatus("Phone me 170 curated किताबें ready hain; iske upar lakhon aur — naam likho, source chuno, results seedha neeche grid me aayenge। Summary card se hi khulegi, audiobook ▶ se chalegi, ❤️ se hamesha ke liye library me save hogi।");
+ renderBooks();
+}
+async function fetchDbPage(append){
+ const q=dbState.q,src=dbState.source,page=dbState.page;
+ dbStatus("⏳ "+esc(q)+" — "+(append?("page "+page+" la rahe hain…"):"database me khoj rahe hain…"));
+ let items=[],totals={};
+ try{
+  if(src==="mega"){
+   const r=await fetchMegaItems(q,false);items=r.items;totals=r.totals;
+  }else if(src==="ol"){
+   const r=await fetchTimeout("https://openlibrary.org/search.json?q="+encodeURIComponent(q)+"&fields=title,author_name,first_publish_year,cover_i,key,subject,number_of_pages_median&limit=24&page="+page,25000);const j=await r.json();totals.ol=j.numFound||0;
+   items=(j.docs||[]).map(d=>({source:"ol",title:d.title,author:(d.author_name||[]).join(", "),year:d.first_publish_year||"",pages:d.number_of_pages_median||0,cover:d.cover_i?("https://covers.openlibrary.org/b/id/"+d.cover_i+"-M.jpg"):"",desc:(d.subject||[]).slice(0,4).join(", "),srcUrl:"https://openlibrary.org"+d.key,ol:d}));
+  }else if(src==="gb"){
+   const r=await fetchTimeout("https://www.googleapis.com/books/v1/volumes?q="+encodeURIComponent(q)+"&maxResults=20&startIndex="+((page-1)*20)+"&printType=books",25000);const j=await r.json();totals.gb=j.totalItems||0;
+   items=((j.items||[]).map(v=>{const vi=v.volumeInfo||{};return{source:"gb",title:vi.title||"",author:(vi.authors||[]).join(", "),year:(vi.publishedDate||"").slice(0,4),pages:vi.pageCount||0,cover:vi.imageLinks?(vi.imageLinks.thumbnail||"").replace(/^http:/,"https:"):"",desc:stripTags(vi.description||"").slice(0,600),srcUrl:vi.infoLink||""}}).filter(x=>x.title));
+  }else if(src==="ia"){
+   const pr=new URLSearchParams({q:q+" AND mediatype:(texts OR audio)",output:"json",rows:"20",page:String(page)});pr.append("fl[]","identifier");pr.append("fl[]","title");pr.append("fl[]","creator");pr.append("fl[]","year");pr.append("fl[]","mediatype");pr.append("sort[]","downloads desc");
+   const r=await fetchTimeout("https://archive.org/advancedsearch.php?"+pr.toString(),25000);const j=await r.json();totals.ia=(j.response&&j.response.numFound)||0;
+   items=((j.response&&j.response.docs)||[]).map(d=>({source:"ia",iaId:d.identifier,mediatype:d.mediatype||"",title:d.title||d.identifier,author:d.creator||"",year:d.year||"",cover:"https://archive.org/services/img/"+d.identifier,desc:"",srcUrl:"https://archive.org/details/"+d.identifier}));
+  }else if(src==="aaz"){
+   items=await fetchAazItems(q);
+   if(!items.length){const fb=await archiveSearchItems(q);items=fb.map(x=>({source:"aaz",slug:x.slug,title:x.title,author:x.author,cover:x.cover,desc:"",srcUrl:"https://archive.org/details/"+x.slug.slice(3)}))}
+   totals.aaz=items.length;
+  }
+ }catch(e){dbStatus("⚠️ Database load nahi hua (internet/source quota) — phir koshish karein।");return}
+ dbState.totals={...dbState.totals,...totals};dbTotalsText();
+ if(append)dbDedupeAppend(items);else{megaState.items=[];dbDedupeAppend(items)}
+ const g=$("#booksGrid");
+ g.innerHTML=megaState.items.length?megaState.items.map(megaCard).join(""):'<div class="empty"><div class="big">🔍</div>Is naam se kuch nahi mila — doosra naam try karein।</div>';
+ dbStatus(megaState.items.length?("✅ "+megaState.items.length+" results (page "+page+") — 📖 Summary card se, 🎧/▶ jahan audio ho wahan se, ❤️ se library database me save।"):"Koi result nahi mila।");
+ if(g)g.scrollIntoView({behavior:"smooth",block:"start"});
+}
+function dbSaveAll(){
+ if(!megaState.items.length)return toast("Pehle Database खोजें — phir sab wishlist karein");
+ let n=0;const before=S.myBooks.length;
+ megaState.items.forEach((it,i)=>{if(it.source==="aaz"){saveAazItem(it)}else{saveMega(i,"wishlist");n++}});
+ save();renderBooksCountOnly();toast("❤️ Is page ki "+megaState.items.length+" किताबें wishlist/library me save — database badha: "+(BOOKS.length+S.myBooks.length)+" किताबें");
+}
+function renderBooksCountOnly(){const el=$("#bookCount");if(el&&!dbState.active)el.textContent=""}
+
 /* ---------- init ---------- */
 function refreshAll(){renderHome();renderBooks();renderBest();renderPodFilters();renderPods();renderLib();renderHighlights();renderHabit();renderWatch();renderDownloads();renderOneClick();renderTodayBar()}
 function init(){
