@@ -52,7 +52,7 @@ function bookCard(b){const p=prog(b.id);const wished=inList("wishlist",b.id),tr=
  <button class="miniBtn ${tr?"on":""}" onclick="toggleList('toread','${b.id}')">📖 TBR</button>
  ${b.src?`<a class="miniBtn" style="text-decoration:none" href="${b.src}" target="_blank" rel="noopener">⬇ Free</a>`:""}</div></div></div>`}
 function podCard(p){const isCustom=p.custom;const doneN=p.episodes.filter(e=>S.epDone&&S.epDone[e.id]).length;const donePct=p.episodes.length?Math.round(doneN/p.episodes.length*100):0;
- return `<div class="bookCard" style="width:200px"><div class="cover" style="aspect-ratio:1;background:linear-gradient(150deg,${p.colors[0]},${p.colors[1]})" onclick="playShow('${p.id}')">
+ return `<div class="bookCard" style="width:200px"><div class="cover podCover" style="aspect-ratio:1;background:linear-gradient(150deg,${p.colors[0]},${p.colors[1]})" onclick="playShow('${p.id}')">
  <span class="cicon" style="font-size:44px">${p.icon}</span><span class="genre">${esc(p.cat)} • PODCAST</span><span class="ct" style="font-size:16px">${esc(p.title.split("—")[0])}</span><span class="ca">${esc(p.host)}</span></div>
  <div class="bookMeta"><small>${esc(stripTags(p.desc))}</small><div class="progWrap"><i style="width:${donePct}%"></i></div><small class="muted">${doneN}/${p.episodes.length} episodes ✅ Completed</small><div class="cardBtns">
  <button class="miniBtn play" onclick="playShow('${p.id}')">▶ Play</button>
@@ -507,7 +507,7 @@ function epTrack(ep,show){return {id:ep.id,title:ep.title,sub:show.title||"",ico
 function playEpisode(ep,show){const tr=epTrack(ep,show);if(!tr.audio)return toast("इस episode का audio link नहीं मिला");setTrack(tr,true);enqueue(tr,true)}
 function playShow(podId){const p=ALLPODS().find(x=>x.id===podId);if(!p||!p.episodes.length)return;playEpisode(p.episodes[0],{title:p.title,icon:p.icon,colors:p.colors,id:p.id,audio:p.audio})}
 async function setTrack(tr,play){
- PL.track=tr;S.lastTrack={...tr};save(true);renderOneClick();
+ PL.track=tr;document.body.classList.remove("noTrack");S.lastTrack={...tr};save(true);renderOneClick();
  audioEl.playbackRate=+($("#speedSel")?.value||1);
  $("#nowTitle").textContent=tr.title;$("#nowSub").textContent=tr.sub;$("#expTitle").textContent=tr.title;$("#expSub").textContent=tr.sub;
  $("#nowCover").textContent=tr.icon;$("#expCover").textContent=tr.icon;
@@ -1198,7 +1198,7 @@ function toggleMinimal(force,silent){
  const b=$("#minimalBtn");if(b){b.setAttribute("aria-pressed",on?"true":"false");b.textContent=on?"◐ Compact":"◐ Full"}
  if(!silent)toast(on?"✨ Compact ON — saaf default interface, bas padho-suno":"Full view ON — saare panels aur buttons wapas");
 }
-function applyMinimal(){document.body.classList.add("minimal");S.settings=S.settings||{};S.settings.minimal=true;save(true)}
+function applyMinimal(){document.body.classList.add("minimal");document.body.classList.toggle("noTrack",!S.lastTrack);S.settings=S.settings||{};S.settings.minimal=true;save(true)}
 
 /* ---------- init ---------- */
 function refreshAll(){renderHome();renderBooks();renderBest();renderPodFilters();renderPods();renderLib();renderHighlights();renderHabit();renderWatch();renderDownloads();renderOneClick();renderTodayBar()}

@@ -119,10 +119,10 @@
 <section class="view" id="view-listen">
   <div class="pageHead"><h1>🎧 Podcasts & Audiobooks</h1><p>Full music-player: queue • speed • sleep timer • shuffle • download • offline progress — बिल्कुल free</p></div>
   <div class="filterBar" id="podFilters"></div>
-  <div class="headRow"><h2>🎙️ Podcast Shows <span class="muted" style="font-size:12px;font-family:Inter">• असली BBC / NPR / TED episodes — कोई random tune नहीं</span></h2><button class="pillbtn accent" id="pullRealBtn" onclick="pullRealPodcasts(true)">🔄 Real Episodes Pull करो</button></div>
-  <div class="headRow" style="margin-top:6px">
-    <div class="inlineForm"><input id="customPodUrl" placeholder="अपना MP3 / Podcast link यहाँ डालें…"><input id="customPodTitle" placeholder="नाम (optional)"><button class="pillbtn accent" onclick="addCustomPodcast()">＋ जोड़ें</button></div>
-  </div>
+  <div class="headRow"><h2 style="margin:0;font-family:'Noto Serif Devanagari',serif;font-size:21px">Podcast Shows</h2><button class="pillbtn" id="pullRealBtn" onclick="pullRealPodcasts(true)">🔄 Pull Episodes</button></div>
+  <details class="addPodDetails"><summary>＋ अपना Podcast/MP3 link जोड़ें</summary>
+    <div class="inlineForm" style="margin-top:10px"><input id="customPodUrl" placeholder="MP3 / Podcast link…"><input id="customPodTitle" placeholder="नाम (optional)"><button class="pillbtn accent" onclick="addCustomPodcast()">＋ जोड़ें</button></div>
+  </details>
   <div class="grid" id="podsGrid"></div>
   <div class="panel" style="margin-top:20px">
     <div class="headRow" style="margin-top:0"><h2 style="margin:0;font-family:'Noto Serif Devanagari',serif;font-size:22px">🎧 AudioAZ — Free Audiobooks <span class="muted" style="font-size:12px;font-family:Inter">(LibriVox classics • audioaz.com)</span></h2>
@@ -305,7 +305,7 @@
 <!-- ===== FULL MUSIC PLAYER ===== -->
 <div id="playerBar">
   <div class="nowCover" id="nowCover" onclick="togglePlayerExpand()">🎧</div>
-  <div class="nowMeta" onclick="togglePlayerExpand()"><b id="nowTitle">कोई episode नहीं चुना</b><small id="nowSub">Podcast / Audiobook चुनकर ▶ दबाएँ</small></div>
+  <div class="nowMeta" onclick="togglePlayerExpand()"><b id="nowTitle">PadhoSuno</b><small id="nowSub">🎧 BBC Hindi — अभी सुनें</small></div>
   <div class="playerCtrls">
     <button onclick="prevTrack()">⏮</button><button class="playBig" id="playBtn" onclick="togglePlay()">▶</button><button onclick="nextTrack()">⏭</button>
     <button onclick="cycleRepeat()" id="repeatBtn" title="Repeat">🔁</button><button onclick="toggleShuffle()" id="shuffleBtn" title="Shuffle">🔀</button>

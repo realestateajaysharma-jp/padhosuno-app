@@ -312,6 +312,24 @@ img,iframe,video{max-width:100%}
 body.minimal .hero{background:transparent;box-shadow:none;color:var(--ink);padding:22px 2px 4px;overflow:visible}
 body.minimal .hero:before{display:none}
 body.minimal .heroCard{margin-top:6px}
+/* ---- clean-up pass: no empty player, no cut buttons, Apple-square podcast art ---- */
+body.noTrack #playerBar{display:none}
+body.noTrack{padding-bottom:96px}
+.podCover .ct{margin-top:auto;margin-bottom:2px}
+.podCover .cicon{top:auto;bottom:48px;right:14px;font-size:40px}
+.addPodDetails{margin:10px 0 12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 16px}
+.addPodDetails summary{cursor:pointer;font-weight:700;font-size:13px;color:var(--accent)}
+@media(max-width:640px){
+ body.noTrack{padding-bottom:92px}
+ #langBtn{display:none}
+ #topbar .pillbtn.accent{font-size:0;padding:10px 14px}
+ #topbar .pillbtn.accent::after{content:"+ Upload";font-size:13px}
+ .pageHead h1{font-size:26px}
+ .secTitle{font-size:20px}
+ .playerCtrls button:not(.playBig){display:none}
+ .nowMeta{flex:1;min-width:0}
+ #toast{bottom:calc(184px + env(safe-area-inset-bottom))}
+}
 /* ---- reference redesign: circles, shortcuts, favorites, now-playing tabs, notebook ---- */
 .circleShelf{align-items:flex-start}
 .circleItem{position:relative;background:none;border:none;color:var(--ink);width:80px;flex:none;display:flex;flex-direction:column;align-items:center;gap:6px;padding:2px}
