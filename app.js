@@ -3,7 +3,7 @@ const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const todayKey=()=>new Date().toISOString().slice(0,10);
 const fmtT=s=>{if(!isFinite(s)||s<0)s=0;const m=Math.floor(s/60),ss=Math.floor(s%60);return m+":"+String(ss).padStart(2,"0")};
-let toastT;function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("show"),3200)}
+let toastT;function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("show"),1000)}
 
 /* ---------- state ---------- */
 let S;
@@ -1204,6 +1204,9 @@ function toggleMinimal(force,silent){
 }
 function applyMinimal(){document.body.classList.add("minimal");document.body.classList.toggle("noTrack",!S.lastTrack);S.settings=S.settings||{};S.settings.minimal=true;save(true)}
 
+let tabsIdleTimer=null;
+function pokeTabs(){document.body.classList.remove("tabsHidden");clearTimeout(tabsIdleTimer);if(window.matchMedia&&matchMedia("(max-width:640px)").matches){tabsIdleTimer=setTimeout(()=>document.body.classList.add("tabsHidden"),3000)}}
+["touchstart","click","scroll"].forEach(ev=>document.addEventListener(ev,()=>pokeTabs(),{passive:true}));
 /* ---------- init ---------- */
 function refreshAll(){renderHome();renderBooks();renderBest();renderPodFilters();renderPods();renderLib();renderHighlights();renderHabit();renderWatch();renderDownloads();renderOneClick();renderTodayBar()}
 function init(){
@@ -1215,7 +1218,7 @@ function init(){
  $("#featureList").innerHTML=FEATURES100.map((f,i)=>`<div><b>${i+1}.</b> ${esc(f)}</div>`).join("")+`<div style="background:#FEF3C7;border-color:#FCD34D">➕ <b>और हर हफ़्ते:</b> नई किताबें/podcasts Catalogue में जुड़ते रहते हैं — कभी मत रुकिए!</div>`;
  drawQuote();
  $("#reader").dataset.rt=S.settings.rt||"paper";
- applyMinimal();renderOneClick();renderTodayBar();renderMegaRecent();
+ applyMinimal();renderOneClick();renderTodayBar();renderMegaRecent();pokeTabs();
  try{if("mediaSession" in navigator){navigator.mediaSession.setActionHandler("play",()=>togglePlay());navigator.mediaSession.setActionHandler("pause",()=>togglePlay());navigator.mediaSession.setActionHandler("previoustrack",()=>prevTrack());navigator.mediaSession.setActionHandler("nexttrack",()=>nextTrack());navigator.mediaSession.setActionHandler("seekbackward",()=>seekBy(-30));navigator.mediaSession.setActionHandler("seekforward",()=>seekBy(30))}}catch(e){}
  document.addEventListener("keydown",e=>{if(e.target&&e.target.matches&&e.target.matches("input,textarea,select"))return;if(e.code==="Space"&&PL.track){e.preventDefault();togglePlay()}else if(e.key==="ArrowRight"&&!$("#reader").classList.contains("open"))seekBy(15);else if(e.key==="ArrowLeft"&&!$("#reader").classList.contains("open"))seekBy(-15)});if(!S.realPodsTs||Date.now()-S.realPodsTs>6*3600*1000)setTimeout(()=>pullRealPodcasts(false),900);
 }

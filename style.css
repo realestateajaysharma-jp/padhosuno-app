@@ -386,3 +386,7 @@ body.noTrack{padding-bottom:96px}
  #dictCard{left:12px;right:12px;width:auto;bottom:calc(96px + env(safe-area-inset-bottom))}
  .shortcutCard{padding:11px 12px}
 }
+/* autohide bottom chrome — sirf clean dock bache */
+#mobileTabs{transition:transform .35s cubic-bezier(.3,.8,.3,1),opacity .3s}
+body.tabsHidden #mobileTabs{transform:translateY(190%);opacity:0;pointer-events:none}
+body.tabsHidden #playerBar{bottom:calc(12px + env(safe-area-inset-bottom))}
