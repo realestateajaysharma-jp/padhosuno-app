@@ -7,7 +7,7 @@ let toastT;function toast(m){const t=$("#toast");t.textContent=m;t.classList.add
 
 /* ---------- state ---------- */
 let S;
-const DEF={progress:{},lists:{wishlist:[],toread:[],tolisten:[],done:[]},highlights:[],myBooks:[],customPods:[],queue:[],bookmarks:{},podProg:{},epDone:{},extraEps:{},realPods:null,realPodsTs:0,aazSaved:[],downloads:{},lastReadId:null,lastTrack:null,yt:[],ig:[],habit:{log:{},goal:30,checks:{}},settings:{theme:"dark",minimal:true,accent:"#C2410C",rt:"paper",fs:19,lh:17,w:76,font:"serif",mode:"scroll",bright:100},finishedCount:0,secToday:0};
+const DEF={progress:{},lists:{wishlist:[],toread:[],tolisten:[],done:[]},highlights:[],myBooks:[],customPods:[],queue:[],bookmarks:{},podProg:{},epDone:{},extraEps:{},realPods:null,realPodsTs:0,aazSaved:[],downloads:{},recentSearches:[],lastReadId:null,lastTrack:null,yt:[],ig:[],habit:{log:{},goal:30,checks:{}},settings:{theme:"dark",minimal:true,accent:"#C2410C",rt:"paper",fs:19,lh:17,w:76,font:"serif",mode:"scroll",bright:100},finishedCount:0,secToday:0};
 function load(){try{S={...structuredClone(DEF),...JSON.parse(localStorage.getItem("padhosuno_v2")||"{}")};S.lists={...structuredClone(DEF.lists),...(S.lists||{})};S.habit={...structuredClone(DEF.habit),...(S.habit||{})};S.settings={...DEF.settings,...(S.settings||{})}}catch(e){S=structuredClone(DEF)}}
 function save(silent){try{localStorage.setItem("padhosuno_v2",JSON.stringify(S));if(!silent){const el=$("#syncStatus");if(el)el.textContent="✓ Saved "+new Date().toLocaleTimeString()+" — this device (auto-sync local). Use Sync Code for other devices."}}catch(e){toast("⚠️ Storage full — थोड़ी बड़ी uploaded किताबें कम करें या Backup download करें")}}
 load();
@@ -31,7 +31,7 @@ function statusSelect(id){const cur=currentStatus(id);return `<select class="sta
 
 /* ---------- navigation ---------- */
 let libTab="continue",bookFilter="सभी",podFilter="सभी",searchQ="";
-function go(v){$$(".view").forEach(x=>x.classList.toggle("active",x.id==="view-"+v));$$("#mainNav button").forEach(b=>b.classList.toggle("active",b.dataset.nav===v));window.scrollTo({top:0,behavior:"smooth"});if(v==="library")renderLib();if(v==="highlights")drawQuote();if(v==="habit")renderHabit();if(v==="watch")renderWatch();if(v==="live"&&!live.items.length)fetchLive(1);if(v==="books")renderBest();if(v==="listen"){renderAazSaved();if(typeof aazState!=="undefined"&&!aazState.loaded){aazState.loaded=true;aazLoadFeatured()}}}
+function go(v){$$(".view").forEach(x=>x.classList.toggle("active",x.id==="view-"+v));$$("#mainNav button").forEach(b=>b.classList.toggle("active",b.dataset.nav===v));$$("#mobileTabs button").forEach(b=>b.classList.toggle("active",b.dataset.mtab===(v==="live"?"search":v)));window.scrollTo({top:0,behavior:"smooth"});if(v==="library")renderLib();if(v==="highlights")drawQuote();if(v==="habit")renderHabit();if(v==="watch")renderWatch();if(v==="live"&&!live.items.length)fetchLive(1);if(v==="books")renderBest();if(v==="listen"){renderAazSaved();if(typeof aazState!=="undefined"&&!aazState.loaded){aazState.loaded=true;aazLoadFeatured()}}}
 function openModal(id){$("#"+id).classList.remove("hidden")}function closeModal(id){$("#"+id).classList.add("hidden")}
 $$(".modal").forEach(m=>m.addEventListener("click",e=>{if(e.target===m)m.classList.add("hidden")}));
 
@@ -72,10 +72,14 @@ function renderHome(){
  $("#dailyCard").innerHTML=`<span class="kicker">📖 आज की किताब • Book of the Day</span><h3>${esc(db.title)}</h3><p class="muted">${esc(db.author)} • ★ ${db.rating} • ${esc(db.desc.slice(0,110))}…</p><div class="rowbtns"><button class="pillbtn accent" onclick="openBook('${db.id}')">▶ पढ़ें</button><button class="pillbtn" onclick="toggleList('toread','${db.id}')">📖 To-Read</button></div>`;
  $("#quickActions").innerHTML=[["⬆️ PDF Upload","document.getElementById('fileInput').click()"],["🔗 Link → Article","go('library');setTimeout(()=>document.getElementById('articleUrl').focus(),200)"],["✍️ Note लिखें","go('library');setTimeout(()=>document.getElementById('noteTitle').focus(),200)"],["🎧 Podcast सुनें","go('listen')"],["⏱️ 25-min Focus","go('habit')"],["🖼️ Quote बनाएँ","go('highlights')"],["🔥 मेरी Streak","go('habit')"],["☁️ Free Sync","openModal('syncModal')"]].map(q=>`<button onclick="${q[1]}">${q[0]}</button>`).join("");
  const cont=Object.entries(S.progress).filter(([k,p])=>p.pct>2&&!p.finished);
- $("#continueShelf").innerHTML=cont.length?cont.slice(0,10).map(([id,p])=>{const b=getBook(id);return b?bookCard(b):""}).join(""):`<div class="empty" style="padding:16px"><div class="big">📭</div>अभी कुछ नहीं — कोई किताब खोलकर पढ़ना शुरू करें, progress यहाँ अपने-आप save होगा।<br><button class="pillbtn accent" style="margin-top:10px" onclick="go('books')">पहली किताब चुनें →</button></div>`;
+ const csEl=$("#continueShelf");csEl.className="contList";
+ let cRows="";
+ if(S.lastTrack)cRows+=`<div class="contRow" onclick="oneClickListen()"><div class="contThumb" style="background:linear-gradient(150deg,${(S.lastTrack.colors||["#7C2D12","#0F766E"])[0]},${(S.lastTrack.colors||["#7C2D12","#0F766E"])[1]})">${S.lastTrack.icon||"🎧"}</div><div class="grow"><b>${esc(S.lastTrack.title)}</b><small>${esc(S.lastTrack.sub||"")} • ${(S.podProg&&S.podProg[S.lastTrack.id])||0}% सुना</small></div><span class="contPill">▶ Continue</span></div>`;
+ cRows+=cont.slice(0,8).map(([id,p])=>{const b=getBook(id);if(!b)return"";return `<div class="contRow" onclick="openBook('${id}')"><div class="contThumb" style="background:linear-gradient(150deg,${b.colors[0]},${b.colors[1]})">${b.icon||"📚"}${b.coverImg?`<img src="${esc(b.coverImg)}" alt="" onerror="this.remove()">`:""}</div><div class="grow"><b>${esc(b.title)}</b><small>${esc(b.author||"")} • ${p.pct}% पढ़ा</small><div class="progWrap"><i style="width:${p.pct}%"></i></div></div><span class="contPill">▶ ${p.pct}%</span></div>`}).join("");
+ csEl.innerHTML=cRows||`<div class="empty" style="padding:16px"><div class="big">📭</div>अभी कुछ नहीं — कोई किताब खोलकर पढ़ना शुरू करें, progress यहाँ अपने-आप save होगा।<br><button class="pillbtn accent" style="margin-top:10px" onclick="go('books')">पहली किताब चुनें →</button></div>`;
  $("#trendingBooks").innerHTML=[...BOOKS].sort((a,b)=>b.rating-a.rating).slice(0,12).map(bookCard).join("");
  const pod=ALLPODS()[new Date().getDate()%ALLPODS().length];
- $("#trendingPods").innerHTML=ALLPODS().slice(0,10).map(podCard).join("");
+ $("#trendingPods").innerHTML=ALLPODS().slice(0,10).map(podCard).join("");renderNewEps();renderTopFree();
  const dohe=[["“बुरा जो देखन मैं चला, बुरा न मिलिया कोय।\nजो दिल खोजा आपना, मुझसे बुरा न कोय॥”","कबीर दास"],["“रहिमन धागा प्रेम का, मत तोड़ो चटकाय।\nटूटे से फिर ना जुरे, जुरे गाँठ पड़ि जाय॥”","रहीम"],["“तुलसी मीठे वचन ते, सुख उपजत चहुँ ओर।\nवशीकरण इक मंत्र है, तजि दे वचन कठोर॥”","तुलसीदास"]];
  const di=new Date().getDate()%dohe.length;window._dohe=dohe;const d=dohe[di];
  $("#dohaPanel").innerHTML=`<span class="kicker">🕊️ आज का दोहा</span><p style="font-family:'Noto Serif Devanagari',serif;font-size:19px;line-height:1.7;white-space:pre-line">${esc(d[0])}</p><p class="muted">— ${d[1]}</p><button class="pillbtn" onclick="saveDohaIdx(${di})">⭐ Save करें</button> <button class="pillbtn" onclick="quoteDohaIdx(${di})">🖼️ Quote बनाएँ</button>`;
@@ -268,7 +272,7 @@ async function shareQuote(){if(!quoteState.canvas)drawQuote();const blob=await n
  downloadQuote();toast("Share उपलब्ध नहीं — image download हो गई, WhatsApp से भेजें 📤")}
 
 /* ---------- habit ---------- */
-function renderHabit(){
+function renderHabit(){renderReadingGoals();
  const today=S.habit.log[todayKey()]||0,goal=S.habit.goal||30,streak=streakNow();
  const tot=Object.values(S.habit.log).reduce((a,b)=>a+b,0),fins=Object.values(S.progress).filter(p=>p.finished).length;
  let hm="";for(let i=104;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);const v=S.habit.log[d.toISOString().slice(0,10)]||0;const lv=v===0?"":v<10?"l1":v<25?"l2":v<45?"l3":"l4";hm+=`<div class="hm ${lv}" title="${d.toISOString().slice(0,10)}: ${v} min"></div>`}
@@ -500,6 +504,9 @@ async function setTrack(tr,play){
  $("#nowTitle").textContent=tr.title;$("#nowSub").textContent=tr.sub;$("#expTitle").textContent=tr.title;$("#expSub").textContent=tr.sub;
  $("#nowCover").textContent=tr.icon;$("#expCover").textContent=tr.icon;
  const g=`linear-gradient(135deg,${tr.colors[0]},${tr.colors[1]})`;$("#nowCover").style.background=g;$("#expCover").style.background=g;
+ try{if("mediaSession" in navigator){navigator.mediaSession.metadata=new MediaMetadata({title:tr.title,artist:tr.sub||"PadhoSuno",album:"PadhoSuno",artwork:[{src:"icon.svg",sizes:"192x192",type:"image/svg+xml"}]});navigator.mediaSession.playbackState=play?"playing":"paused"}}catch(e){}
+ document.title=(play?"▶ ":"")+tr.title+" • PadhoSuno";
+ if(play&&navigator.wakeLock){navigator.wakeLock.request("screen").catch(()=>{})}
  let src=tr.audio;
  try{const cached=await getCachedAudio(tr.id);if(cached)src=cached}catch(e){}
  if(PL.track!==tr)return;
@@ -575,7 +582,7 @@ function nextTrack(force){
 function prevTrack(){if(audioEl.currentTime>5){audioEl.currentTime=0;return}const i=S.queue.findIndex(q=>PL.track&&q.id===PL.track.id);const p=S.queue[i-1];if(p)setTrack(p,true)}
 function togglePlayerExpand(force){const el=$("#playerExpand");const open=force!==undefined?force:!el.classList.contains("open");el.classList.toggle("open",open);if(open)renderQueue()}
 function renderQueue(){
- const html=S.queue.length?S.queue.map((q,i)=>`<div class="epRow"><button class="playEp" onclick="setTrackByIdx(${i})">▶</button><div style="flex:1"><b style="font-size:13px">${esc(q.title)}</b><br><small class="muted">${esc(q.sub)}</small></div><button class="miniBtn" title="Background download — offline" onclick="cacheAudioByQueueIdx(${i})">⬇</button><button class="miniBtn" onclick="removeQueue(${i})">✕</button></div>`).join(""):`<p class="muted">Queue खाली है — किसी episode पर “＋” दबाकर playlist बनाएँ।</p>`;
+ const html=S.queue.length?S.queue.map((q,i)=>`<div class="epRow"><button class="playEp" onclick="setTrackByIdx(${i})">▶</button><div style="flex:1"><b style="font-size:13px">${esc(q.title)}</b><br><small class="muted">${esc(q.sub)}</small></div>${(S.downloads&&S.downloads[q.id]&&!S.downloads[q.id].pending)?'<span class="contPill">⬇ ✓</span>':''}<button class="miniBtn" title="Background download — offline" onclick="cacheAudioByQueueIdx(${i})">⬇</button><button class="miniBtn" onclick="removeQueue(${i})">✕</button></div>`).join(""):`<p class="muted">Queue खाली है — किसी episode पर “＋” दबाकर playlist बनाएँ।</p>`;
  const q1=$("#queueList"),q2=$("#expQueue");if(q1)q1.innerHTML=html;if(q2)q2.innerHTML=html;renderDownloads();
 }
 function setTrackByIdx(i){setTrack(S.queue[i],true)}
@@ -959,6 +966,7 @@ async function megaSearch(preset,skipWelib){
  const q=(typeof preset==="string"?preset:(($("#megaQ")||{}).value||"")).trim();
  if(typeof preset==="string"&&$("#megaQ"))$("#megaQ").value=preset;
  if(!q)return toast("पहले kitab/author ka naam likhein 🔎");
+ S.recentSearches=[q,...(S.recentSearches||[]).filter(x=>x.toLowerCase()!==q.toLowerCase())].slice(0,8);save(true);renderMegaRecent();
  megaStatus("⏳ \""+esc(q)+"\" — Open Library + Google Books + Archive + AudioAZ + WeLib discovery khoj rahe hain…");
  const jobs=[
   (async()=>{const r=await fetchTimeout("https://openlibrary.org/search.json?q="+encodeURIComponent(q)+"&fields=title,author_name,first_publish_year,cover_i,key,subject&limit=16",20000);const j=await r.json();return (j.docs||[]).map(d=>({source:"ol",title:d.title,author:(d.author_name||[]).join(", "),year:d.first_publish_year||"",pages:d.number_of_pages_median||0,cover:d.cover_i?("https://covers.openlibrary.org/b/id/"+d.cover_i+"-M.jpg"):"",desc:"",srcUrl:"https://openlibrary.org"+d.key,ol:d}))})(),
@@ -1035,6 +1043,34 @@ function renderTodayBar(){
  ${cand?`<button class="miniBtn play" onclick="openBook('${cand.id}')">🏁 आज ख़त्म करो: ${esc(cand.title.split("—")[0].trim().slice(0,26))} ▶</button>`:""}`;
 }
 /* ---------- ◐ Minimal focus mode + one-click ---------- */
+function renderNewEps(){
+ const el=$("#newEpsShelf");if(!el)return;
+ const pods=ALLPODS().slice(0,7);
+ el.innerHTML=pods.map((p,pi)=>{const e=p.episodes&&p.episodes[0];if(!e)return"";const c=p.colors||["#7C2D12","#0F766E"];return `<div class="newEpCard" style="background:linear-gradient(155deg,${c[0]},${c[1]})" onclick="playPodEp(${pi},0)"><div class="newEpArt">${p.icon||"🎙️"}</div><div class="newEpMeta">${esc(p.title.split("—")[0])}${e.dur?(" • "+esc(e.dur)):""}</div><b>${esc(e.title)}</b><span class="newEpPill">▶ ${esc(e.dur||"Play")}</span></div>`}).join("")||'<p class="muted">Episodes pull ho rahe hain…</p>';
+}
+function renderTopFree(){
+ const el=$("#topFreeList");if(!el)return;
+ const list=BOOKS.slice().sort((a,b)=>b.rating-a.rating).slice(0,10);
+ el.innerHTML=list.map((b,i)=>`<div class="contRow" onclick="openBook('${b.id}')"><span class="rankNum">${i+1}</span><div class="contThumb small" style="background:linear-gradient(150deg,${b.colors[0]},${b.colors[1]})">${b.icon||"📚"}</div><div class="grow"><b>${esc(b.title)}</b><small>${esc(b.author)} • ★ ${b.rating} • ${esc(b.genre)}</small></div><span class="contPill">📖 पढ़ें</span></div>`).join("");
+}
+function renderReadingGoals(){
+ const el=$("#readingGoals");if(!el)return;
+ const today=S.habit.log[todayKey()]||0,goal=S.habit.goal||30,pct=Math.min(100,today/goal*100);
+ const disp=Math.floor(today/60)+":"+String(today%60).padStart(2,"0");
+ const arcLen=Math.PI*90,off=arcLen*(1-pct/100);
+ const YEAR_GOAL=12,done=Object.values(S.progress||{}).filter(p=>p.finished).length;
+ const slots=Array.from({length:YEAR_GOAL},(_,i)=>`<div class="yearSlot ${i<done?"filled":""}">${i+1}</div>`).join("");
+ el.innerHTML=`<div class="goalWrap"><h2>Reading Goals</h2><p class="muted">Find a great book, set a goal and make reading a daily habit.</p>
+ <svg class="goalArc" viewBox="0 0 200 115"><path d="M10 108 A90 90 0 0 1 190 108" fill="none" stroke="var(--line)" stroke-width="10" stroke-linecap="round"/><path d="M10 108 A90 90 0 0 1 190 108" fill="none" stroke="url(#goalGrad)" stroke-width="10" stroke-linecap="round" stroke-dasharray="${arcLen.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}"/><defs><linearGradient id="goalGrad" x1="0" x2="1"><stop offset="0" stop-color="#F59E0B"/><stop offset="1" stop-color="#0F766E"/></linearGradient></defs></svg>
+ <div class="goalTime">Today's Reading<br><b>${disp}</b><br><span class="muted">of your ${goal}-minute goal</span></div>
+ <button class="pillbtn" style="width:100%;max-width:430px;padding:15px;margin-top:18px" onclick="go('books')">Explore the Book Store</button>
+ <h3 style="font-family:'Noto Serif Devanagari',serif;margin-top:28px">Books Read This Year</h3><div class="yearSlots">${slots}</div>
+ <p class="muted">${done>=YEAR_GOAL?"🎉 Yearly goal पूरा!":"<b>"+(YEAR_GOAL-done)+" more books</b> to reach your goal — Keep reading!"}</p></div>`;
+}
+function seekBy(sec){if(!audioEl.duration)return;audioEl.currentTime=Math.max(0,Math.min(audioEl.duration,audioEl.currentTime+sec))}
+function clearQueue(){S.queue=[];save(true);renderQueue();toast("🗑 Queue saaf ho gayi")}
+function mobileSearchTab(){go("live");setTimeout(()=>{const q=$("#liveQuery");if(q)q.focus()},350)}
+function renderMegaRecent(){const el=$("#megaRecent");if(!el)return;const r=S.recentSearches||[];el.innerHTML=r.length?("<span class='muted small'>हाल की खोज:</span>"+r.map((x,i)=>`<button class="miniBtn" onclick="megaSearch(S.recentSearches[${i}])">${esc(x)}</button>`).join("")):""}
 function renderOneClick(){
  const lb=$("#oneListenBtn"),rb=$("#oneReadBtn");if(!lb||!rb)return;
  const lt=S.lastTrack;lb.textContent=lt?("🎧 "+String(lt.title).slice(0,34)+" — सुनें"):"🎧 BBC Hindi — अभी सुनें";
@@ -1056,7 +1092,7 @@ function toggleMinimal(force,silent){
  const b=$("#minimalBtn");if(b){b.setAttribute("aria-pressed",on?"true":"false");b.textContent=on?"◐ Compact":"◐ Full"}
  if(!silent)toast(on?"✨ Compact ON — saaf default interface, bas padho-suno":"Full view ON — saare panels aur buttons wapas");
 }
-function applyMinimal(){if(S.settings&&S.settings.minimal)toggleMinimal(true,true)}
+function applyMinimal(){document.body.classList.add("minimal");S.settings=S.settings||{};S.settings.minimal=true;save(true)}
 
 /* ---------- init ---------- */
 function refreshAll(){renderHome();renderBooks();renderBest();renderPodFilters();renderPods();renderLib();renderHighlights();renderHabit();renderWatch();renderDownloads();renderOneClick();renderTodayBar()}
@@ -1069,7 +1105,9 @@ function init(){
  $("#featureList").innerHTML=FEATURES100.map((f,i)=>`<div><b>${i+1}.</b> ${esc(f)}</div>`).join("")+`<div style="background:#FEF3C7;border-color:#FCD34D">➕ <b>और हर हफ़्ते:</b> नई किताबें/podcasts Catalogue में जुड़ते रहते हैं — कभी मत रुकिए!</div>`;
  drawQuote();
  $("#reader").dataset.rt=S.settings.rt||"paper";
- applyMinimal();renderOneClick();renderTodayBar();if(!S.realPodsTs||Date.now()-S.realPodsTs>6*3600*1000)setTimeout(()=>pullRealPodcasts(false),900);
+ applyMinimal();renderOneClick();renderTodayBar();renderMegaRecent();
+ try{if("mediaSession" in navigator){navigator.mediaSession.setActionHandler("play",()=>togglePlay());navigator.mediaSession.setActionHandler("pause",()=>togglePlay());navigator.mediaSession.setActionHandler("previoustrack",()=>prevTrack());navigator.mediaSession.setActionHandler("nexttrack",()=>nextTrack());navigator.mediaSession.setActionHandler("seekbackward",()=>seekBy(-30));navigator.mediaSession.setActionHandler("seekforward",()=>seekBy(30))}}catch(e){}
+ document.addEventListener("keydown",e=>{if(e.target&&e.target.matches&&e.target.matches("input,textarea,select"))return;if(e.code==="Space"&&PL.track){e.preventDefault();togglePlay()}else if(e.key==="ArrowRight"&&!$("#reader").classList.contains("open"))seekBy(15);else if(e.key==="ArrowLeft"&&!$("#reader").classList.contains("open"))seekBy(-15)});if(!S.realPodsTs||Date.now()-S.realPodsTs>6*3600*1000)setTimeout(()=>pullRealPodcasts(false),900);
  toast("📚 स्वागत है PadhoSuno में! हिंदी किताब चुनकर ▶ पढ़ें, या PDF upload करें");
 }
 init();
