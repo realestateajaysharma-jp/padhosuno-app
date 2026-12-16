@@ -391,6 +391,12 @@ body.noTrack{padding-bottom:96px}
 #mobileTabs{transition:transform .35s cubic-bezier(.3,.8,.3,1),opacity .3s}
 body.tabsHidden #mobileTabs{transform:translateY(190%);opacity:0;pointer-events:none}
 body.tabsHidden #playerBar{bottom:calc(12px + env(safe-area-inset-bottom))}
+/* kids mode + speed chips */
+body.kids main{zoom:1.12}
+body.kids .kidsHide,body.kids #mainNav button[data-nav="watch"]{display:none!important}
+body.kids .bigbtn,body.kids .pillbtn,body.kids .miniBtn{padding-top:13px;padding-bottom:13px}
+.speedChips{display:flex;gap:6px;margin-top:6px}
+.speedChips button{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.18);color:#fff;font-weight:800;font-size:12px;padding:8px 12px;border-radius:99px}
 /* audit polish: flat type, streak pill, speed chips, dharma, reader zen */
 body .pageHead h1{font-family:Inter,"Noto Sans Devanagari",sans-serif;font-weight:800;letter-spacing:-.02em}
 .streakPill{background:rgba(245,158,11,.15);color:#F59E0B;border:1px solid rgba(245,158,11,.35);font-weight:800;font-size:12px;padding:8px 11px;border-radius:99px;white-space:nowrap}

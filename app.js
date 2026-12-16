@@ -7,7 +7,7 @@ let toastT;function toast(m){const t=$("#toast");t.textContent=m;t.classList.add
 
 /* ---------- state ---------- */
 let S;
-const DEF={progress:{},lists:{wishlist:[],toread:[],tolisten:[],done:[]},highlights:[],myBooks:[],customPods:[],queue:[],bookmarks:{},podProg:{},epDone:{},extraEps:{},realPods:null,realPodsTs:0,aazSaved:[],downloads:{},recentSearches:[],recentPlayed:[],jaap:{c:0,total:0,malas:0},lastReadId:null,lastTrack:null,yt:[],ig:[],habit:{log:{},goal:30,checks:{}},settings:{theme:"dark",minimal:true,accent:"#8B5CF6",rt:"paper",fs:19,lh:17,w:76,font:"serif",mode:"scroll",bright:100},finishedCount:0,secToday:0};
+const DEF={progress:{},lists:{wishlist:[],toread:[],tolisten:[],done:[]},highlights:[],myBooks:[],customPods:[],queue:[],bookmarks:{},podProg:{},epDone:{},extraEps:{},realPods:null,realPodsTs:0,aazSaved:[],downloads:{},recentSearches:[],recentPlayed:[],jaap:{c:0,total:0,malas:0},wpmSamples:[],challenge:null,lastReadId:null,lastTrack:null,yt:[],ig:[],habit:{log:{},goal:30,checks:{}},settings:{theme:"dark",minimal:true,accent:"#8B5CF6",rt:"paper",fs:19,lh:17,w:76,font:"serif",mode:"scroll",bright:100},finishedCount:0,secToday:0};
 function load(){try{S={...structuredClone(DEF),...JSON.parse(localStorage.getItem("padhosuno_v2")||"{}")};S.lists={...structuredClone(DEF.lists),...(S.lists||{})};S.habit={...structuredClone(DEF.habit),...(S.habit||{})};S.settings={...DEF.settings,...(S.settings||{})};if(S.settings.accent==="#C2410C")S.settings.accent="#8B5CF6"}catch(e){S=structuredClone(DEF)}}
 function save(silent){try{localStorage.setItem("padhosuno_v2",JSON.stringify(S));if(!silent){const el=$("#syncStatus");if(el)el.textContent="✓ Saved "+new Date().toLocaleTimeString()+" — this device (auto-sync local). Use Sync Code for other devices."}}catch(e){toast("⚠️ Storage full — थोड़ी बड़ी uploaded किताबें कम करें या Backup download करें")}}
 load();
@@ -48,7 +48,7 @@ function bookCard(b){const p=prog(b.id);const wished=inList("wishlist",b.id),tr=
  ${statusSelect(b.id)}
  <div class="cardBtns"><button class="miniBtn play" onclick="openBook('${b.id}')">▶ पढ़ें</button>
  <button class="miniBtn" onclick="openBook('${b.id}',true)">🎧 सुनें</button>
- <button class="miniBtn keepMini ${wished?"on":""}" onclick="toggleList('wishlist','${b.id}')">❤️</button><button class="miniBtn keepMini" title="Share" onclick="shareBook('${b.id}')">↗</button>
+ <button class="miniBtn keepMini ${wished?"on":""}" onclick="toggleList('wishlist','${b.id}')">❤️</button><button class="miniBtn keepMini" title="Share" onclick="shareBook('${b.id}')">↗</button><button class="miniBtn keepMini" title="Share" onclick="shareBook('${b.id}')">↗</button>
  <button class="miniBtn ${tr?"on":""}" onclick="toggleList('toread','${b.id}')">📖 TBR</button>
  ${b.src?`<a class="miniBtn" style="text-decoration:none" href="${b.src}" target="_blank" rel="noopener">⬇ Free</a>`:""}</div></div></div>`}
 function podCard(p){const isCustom=p.custom;const doneN=p.episodes.filter(e=>S.epDone&&S.epDone[e.id]).length;const donePct=p.episodes.length?Math.round(doneN/p.episodes.length*100):0;
@@ -104,7 +104,7 @@ function renderBookFilters(){const gs=["सभी",...new Set(BOOKS.map(b=>b.gen
 function renderBooks(){
  if(typeof dbState!=="undefined"&&dbState.active&&megaState.items.length)return;
  const lang=$("#bookLangSel").value,sort=$("#bookSortSel").value,ff=$("#onlyFreeFull").checked,q=searchQ.toLowerCase();
- let list=BOOKS.filter(b=>(bookFilter==="सभी"||b.genre===bookFilter)&&(lang===""||b.lang===lang||(lang==="both"&&b.lang==="both"))&&(!ff||b.freeFull)&&(!q||(b.title+b.author+b.genre+b.series).toLowerCase().includes(q)));
+ let list=BOOKS.filter(b=>(!document.body.classList.contains("kids")||["Kids","बाल-साहित्य"].includes(b.genre))&&(bookFilter==="सभी"||b.genre===bookFilter)&&(lang===""||b.lang===lang||(lang==="both"&&b.lang==="both"))&&(!ff||b.freeFull)&&(!q||(b.title+b.author+b.genre+b.series).toLowerCase().includes(q)));
  if(sort==="rate")list.sort((a,b)=>b.rating-a.rating);else if(sort==="az")list.sort((a,b)=>a.title.localeCompare(b.title));else if(sort==="short")list.sort((a,b)=>a.pages-b.pages);else if(sort==="new")list.reverse();else list.sort((a,b)=>b.rating-a.rating);
  $("#bookCount").textContent=list.length+" किताबें मिलीं • Library database: "+(BOOKS.length+S.myBooks.length)+" किताबें (curated + आपकी saved)";
  $("#booksGrid").innerHTML=list.length?list.map(bookCard).join(""):`<div class="empty"><div class="big">🔍</div>कुछ नहीं मिला — filter बदलकर देखें।</div>`;
@@ -286,16 +286,16 @@ async function shareQuote(){if(!quoteState.canvas)drawQuote();const blob=await n
  downloadQuote();toast("Share उपलब्ध नहीं — image download हो गई, WhatsApp से भेजें 📤")}
 
 /* ---------- habit ---------- */
-function renderHabit(){renderReadingGoals();
+function renderHabit(){renderReadingGoals();renderWeekly();renderChallenge();
  const today=S.habit.log[todayKey()]||0,goal=S.habit.goal||30,streak=streakNow();
  const tot=Object.values(S.habit.log).reduce((a,b)=>a+b,0),fins=Object.values(S.progress).filter(p=>p.finished).length;
  let hm="";for(let i=104;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);const v=S.habit.log[d.toISOString().slice(0,10)]||0;const lv=v===0?"":v<10?"l1":v<25?"l2":v<45?"l3":"l4";hm+=`<div class="hm ${lv}" title="${d.toISOString().slice(0,10)}: ${v} min"></div>`}
  let bars="";const labels=["Su","Mo","Tu","We","Th","Fr","Sa"];
  for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);const v=S.habit.log[d.toISOString().slice(0,10)]||0;const h=Math.max(5,Math.min(110,v/goal*110));bars+=`<div><div class="bar" style="height:${h}px"><span>${v}</span></div><div class="blab">${labels[d.getDay()]}</div></div>`}
  const checks=S.habit.checks[todayKey()]||{};
- const badges=[["🌱 पहली किताब शुरू",Object.keys(S.progress).length>0],["📚 पहली किताब खत्म",fins>=1],["🔥 3-दिन Streak",streak>=3],["🔥🔥 7-दिन Streak",streak>=7],["⭐ 10 Highlights",S.highlights.length>=10],["🎧 Podcast सुनना शुरू",Object.keys(S.podProg).length>0],["🏆 5 किताबें खत्म",fins>=5],["⏱️ 500 मिनट कुल",tot>=500],["🖼️ Quote बनाया",!!quoteState.canvas],["🔗 Article save किया",S.myBooks.some(b=>b.kind==="Article")],["⬆️ PDF Upload किया",S.myBooks.some(b=>b.kind==="PDF"||b.kind==="EPUB")],["✍️ अपना Note लिखा",S.myBooks.some(b=>b.kind==="Note")]];
+ const badges=[["🌱 पहली किताब शुरू",Object.keys(S.progress).length>0],["📚 पहली किताब खत्म",fins>=1],["🔥 3-दिन Streak",streak>=3],["🔥🔥 7-दिन Streak",streak>=7],["⭐ 10 Highlights",S.highlights.length>=10],["🎧 Podcast सुनना शुरू",Object.keys(S.podProg).length>0],["🏆 5 किताबें खत्म",fins>=5],["⏱️ 500 मिनट कुल",tot>=500],["🖼️ Quote बनाया",!!quoteState.canvas],["🔗 Article save किया",S.myBooks.some(b=>b.kind==="Article")],["⬆️ PDF Upload किया",S.myBooks.some(b=>b.kind==="PDF"||b.kind==="EPUB")],["✍️ अपना Note लिखा",S.myBooks.some(b=>b.kind==="Note")],["🏅 महीने me 15 din active",Object.keys(S.habit.log).filter(k=>k.startsWith(todayKey().slice(0,7))&&S.habit.log[k]>0).length>=15],["🎧 महीने ke 500 min",Object.entries(S.habit.log).filter(([k])=>k.startsWith(todayKey().slice(0,7))).reduce((a,[,v])=>a+v,0)>=500]];
  $("#habitDashboard").innerHTML=`
- <div class="statGrid"><div class="statCard"><b>${streak}</b>🔥 दिन Streak</div><div class="statCard"><b>${today}</b>आज के मिनट (goal ${goal})</div><div class="statCard"><b>${tot}</b>कुल मिनट</div><div class="statCard"><b>${fins}</b>📚 Finished किताबें</div><div class="statCard"><b>${S.highlights.length}</b>⭐ Highlights</div><div class="statCard"><b>${Object.keys(S.progress).length}</b>शुरू की गई</div></div>
+ <div class="statGrid"><div class="statCard"><b>${streak}</b>🔥 दिन Streak</div><div class="statCard"><b>${today}</b>आज के मिनट (goal ${goal})</div><div class="statCard"><b>${tot}</b>कुल मिनट</div><div class="statCard"><b>${fins}</b>📚 Finished किताबें</div><div class="statCard"><b>${S.highlights.length}</b>⭐ Highlights</div><div class="statCard"><b>${(S.wpmSamples&&S.wpmSamples.length)?Math.round(S.wpmSamples.reduce((a,b)=>a+b,0)/S.wpmSamples.length):"—"}</b>📖 पढ़ने की रफ़्तार (wpm)</div><div class="statCard"><b>${Object.keys(S.progress).length}</b>शुरू की गई</div></div>
  <div class="duoGrid"><div class="panel"><h3>🗓️ पिछले 105 दिन</h3><div class="heatmap">${hm}</div><small class="muted">गहरा रंग = ज़्यादा पढ़ा/सुना</small>
  <h3 style="margin-top:18px">📊 पिछले 7 दिन (minutes)</h3><div class="barChart">${bars}</div></div>
  <div class="panel"><h3>✅ आज की Checklist</h3>${[["read10","📖 10 मिनट किताब पढ़ी"],["listen10","🎧 10 मिनट podcast/आवाज़ सुनी"],["highlight","⭐ 1 line highlight की"],["word","📖 नया शब्द सीखा"],["note","✍️ 2 line अपनी लिखी"]].map(c=>`<label class="check" style="font-size:15px;margin:10px 0"><input type="checkbox" style="width:19px;height:19px" ${checks[c[0]]?"checked":""} onchange="toggleCheck('${c[0]}',this.checked)"> ${c[1]}</label>`).join("")}
@@ -326,7 +326,7 @@ let R={book:null,chapters:[],chap:0,page:0,mode:"scroll"};
 let pdfSess=null;
 function openBook(id,listen=false){
  const b=getBook(id);if(!b)return;
- S.lastReadId=id;save(true);
+ S.lastReadId=id;S._rStart=Date.now();S._rPct=prog(id).pct||0;save(true);
  if(listen&&b.aazChapters&&b.aazChapters.length){playAazBook(b);return}
  const rawCh=b.chapters&&b.chapters.length?b.chapters:bookText(b);
  const chapters=rawCh.map(c=>Array.isArray(c)?[c[0],c.slice(1).flatMap(x=>Array.isArray(x)?x:[x])]:c);
@@ -341,7 +341,9 @@ function openBook(id,listen=false){
  if(listen)setTimeout(()=>toggleTTS(true),350);
  document.body.style.overflow="hidden";
 }
-function closeReader(){stopTTS();$("#reader").classList.remove("open");document.body.style.overflow="";save(true);refreshAll()}
+function closeReader(){stopTTS();$("#reader").classList.remove("open");document.body.style.overflow="";
+ try{if(S._rStart&&R.book){const mins=(Date.now()-S._rStart)/60000;const pd=Math.max(0,((prog(R.book.id).pct||0)-(S._rPct||0))/100*(R.book.pages||200));if(mins>0.5&&pd>0.5){const wpm=Math.round(pd*180/mins);if(wpm>20&&wpm<600){S.wpmSamples=[...(S.wpmSamples||[]),wpm].slice(-12)}}}}catch(e){}
+ save(true);refreshAll()}
 function renderChapter(){
  const [ct,paras]=R.chapters[R.chap]||["",[]];
  $("#rKicker").textContent="अध्याय "+(R.chap+1)+" / "+R.chapters.length;$("#rChapTitle").textContent=ct;
@@ -517,7 +519,7 @@ async function setTrack(tr,play){
  audioEl.playbackRate=+($("#speedSel")?.value||1);
  $("#nowTitle").textContent=tr.title;$("#nowSub").textContent=tr.sub;$("#expTitle").textContent=tr.title;$("#expSub").textContent=tr.sub;
  $("#nowCover").textContent=tr.icon;$("#expCover").textContent=tr.icon;
- const g=`linear-gradient(135deg,${tr.colors[0]},${tr.colors[1]})`;$("#nowCover").style.background=g;$("#expCover").style.background=g;
+ const g=`linear-gradient(135deg,${tr.colors[0]},${tr.colors[1]})`;$("#nowCover").style.background=g;$("#expCover").style.background=g;const _sh=$(".sheet");if(_sh)_sh.style.background="radial-gradient(900px 520px at 50% -10%,"+tr.colors[0]+"73,transparent 65%),linear-gradient(180deg,#191722,#0B0D10 55%)";
  try{if("mediaSession" in navigator){navigator.mediaSession.metadata=new MediaMetadata({title:tr.title,artist:tr.sub||"PadhoSuno",album:"PadhoSuno",artwork:[{src:"icon.svg",sizes:"192x192",type:"image/svg+xml"}]});navigator.mediaSession.playbackState=play?"playing":"paused"}}catch(e){}
  document.title=(play?"▶ ":"")+tr.title+" • PadhoSuno";
  if(play&&navigator.wakeLock){navigator.wakeLock.request("screen").catch(()=>{})}
@@ -1064,7 +1066,7 @@ function renderTodayBar(){
  el.innerHTML=`<span class="todayItem">🔥 <b>${streakNow()}</b> दिन streak</span>
  <span class="todayItem growItem"><span class="progWrap"><i style="width:${pct}%"></i></span><small class="muted">${today}/${goal} min aaj</small></span>
  <button class="miniBtn" onclick="addMinutes(10)">📖 +10 पढ़ा</button>
- <button class="miniBtn" onclick="addMinutes(10)">🎧 +10 सुना</button>
+ <button class="miniBtn" onclick="addMinutes(10)">🎧 +10 सुना</button><button class="miniBtn" onclick="morningStart()">🌅 Subah Saathi</button>
  ${cand?`<button class="miniBtn play" onclick="openBook('${cand.id}')">🏁 आज ख़त्म करो: ${esc(cand.title.split("—")[0].trim().slice(0,26))} ▶</button>`:""}`;
 }
 /* ---------- ◐ Minimal focus mode + one-click ---------- */
@@ -1083,7 +1085,7 @@ function renderReadingGoals(){
  const today=S.habit.log[todayKey()]||0,goal=S.habit.goal||30,pct=Math.min(100,today/goal*100);
  const disp=Math.floor(today/60)+":"+String(today%60).padStart(2,"0");
  const arcLen=Math.PI*90,off=arcLen*(1-pct/100);
- const YEAR_GOAL=12,done=Object.values(S.progress||{}).filter(p=>p.finished).length;
+ const YEAR_GOAL=((S.settings||{}).yearGoal||12),done=Object.values(S.progress||{}).filter(p=>p.finished).length;
  const slots=Array.from({length:YEAR_GOAL},(_,i)=>`<div class="yearSlot ${i<done?"filled":""}">${i+1}</div>`).join("");
  el.innerHTML=`<div class="goalWrap"><h2>Reading Goals</h2><p class="muted">Find a great book, set a goal and make reading a daily habit.</p>
  <svg class="goalArc" viewBox="0 0 200 115"><path d="M10 108 A90 90 0 0 1 190 108" fill="none" stroke="var(--line)" stroke-width="10" stroke-linecap="round"/><path d="M10 108 A90 90 0 0 1 190 108" fill="none" stroke="url(#goalGrad)" stroke-width="10" stroke-linecap="round" stroke-dasharray="${arcLen.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}"/><defs><linearGradient id="goalGrad" x1="0" x2="1"><stop offset="0" stop-color="#F59E0B"/><stop offset="1" stop-color="#0F766E"/></linearGradient></defs></svg>
@@ -1113,8 +1115,9 @@ function renderShortcuts(){
   {icon:"🔥",bg:"#EA580C",t:"Reading Streak",s:streakNow()+" din • aaj "+(S.habit.log[todayKey()]||0)+" min",act:"go('habit')"},
   {icon:"⭐",bg:"#D97706",t:"Notebook",s:S.highlights.length+" words / quotes saved",act:"go('highlights')"},
   {icon:"⬇",bg:"#0369A1",t:"Downloads",s:Object.keys(S.downloads||{}).length+" offline ready",act:"go('listen')"},
+  {icon:"🧸",bg:"#EC4899",t:(S.settings.kids?"Kids Mode ON ✓":"Kids Mode"),s:S.settings.kids?"sirf kahani • mantra • seekhna":"bade buttons, saaf duniya",act:"toggleKids()",span:2},
  ];
- el.innerHTML=cards.map(c=>`<button class="shortcutCard" onclick="${c.act}"><span class="scIcon" style="background:${c.bg}">${c.icon}</span><span style="min-width:0"><b>${c.t}</b><small>${esc(c.s)}</small></span></button>`).join("");
+ el.innerHTML=cards.map(c=>`<button class="shortcutCard" ${c.span?'style="grid-column:span 2"':''} onclick="${c.act}"><span class="scIcon" style="background:${c.bg}">${c.icon}</span><span style="min-width:0"><b>${c.t}</b><small>${esc(c.s)}</small></span></button>`).join("");
 }
 /* Favorites smart playlist (Library top) */
 let favQ="";
@@ -1190,19 +1193,12 @@ function renderNpDetails(){
  el.innerHTML=`<h3 style="margin-top:0">${esc(tr.title)}</h3><p style="opacity:.75">${esc(tr.sub||"")}</p>
  <div class="rowbtns"><button class="miniBtn" onclick="downloadCurrent()">⬇ Download (background)</button><button class="miniBtn" onclick="addCurrentToListen()">❤️ Listen Later</button><button class="miniBtn" onclick="shareTrack()">↗ Share</button></div>${epsHtml}`;
 }
-function shareTrack(){const tr=PL.track;if(!tr)return;const txt=tr.title+" — "+(tr.sub||"")+" (PadhoSuno)";if(navigator.share){navigator.share({title:tr.title,text:txt,url:tr.audio}).catch(()=>{})}else copyText(txt+" "+tr.audio)}
-function cycleSpeed(){const opts=[0.75,1,1.25,1.5,1.75,2];const cur=audioEl.playbackRate||1;const nx=opts.find(x=>x>cur+0.01)||0.75;setSpeed(nx);const sel=$("#speedSel");if(sel){let done=false;[...sel.options].forEach(o=>{if(+o.value===nx){sel.value=nx;done=true}});if(!done)sel.selectedIndex=2}}
-function cycleSleep(){const opts=[0,10,15,30,60];const sel=$("#sleepSel");let cur=sel?+sel.value:0;let nx=opts[(opts.indexOf(cur)+1)%opts.length];if(nx===undefined)nx=10;if(sel)sel.value=nx;setSleep(nx);updateNpTools()}
-function updateNpTools(){try{const sb=$("#npSpeedBtn");if(sb)sb.innerHTML="⏩ "+(audioEl.playbackRate||1)+"×";const sl=$("#npSleepBtn");if(sl){const v=($("#sleepSel")||{}).value;sl.innerHTML="🌙 "+((v&&+v>0)?(v+" min"):"Sleep")}}catch(e){}}
-/* ---------- audit-pass features: recent, share, dharma, jaap, meditation ---------- */
-function renderRecent(){
- const el=$("#recentList");if(!el)return;const list=S.recentPlayed||[];
- el.innerHTML=list.length?list.slice(0,6).map((t,i)=>`<div class="contRow" onclick="resumeRecent(${i})"><div class="contThumb" style="background:linear-gradient(150deg,${(t.colors||["#7C2D12","#0F766E"])[0]},${(t.colors||["#7C2D12","#0F766E"])[1]})">${t.icon||"🎧"}</div><div class="grow"><b>${esc(t.title)}</b><small>${esc(t.sub||"")} • हाल में सुना</small></div><span class="contPill">▶ फिर सुनें</span></div>`).join(""):'<p class="muted small">अभी कुछ नहीं — पहला episode चलायें, यहाँ dikhega।</p>';
-}
+function shareTrack(){const tr=PL.track;if(!tr)return;const txt=tr.title+" — "+(tr.sub||"")+" (PadhoSuno)";const link=/^https?:/.test(location.href)?location.href.split(/[?#]/)[0]+"?play="+tr.id:tr.audio;if(navigator.share){navigator.share({title:tr.title,text:txt,url:link}).catch(()=>{})}else copyText(txt+" "+link)}
 function resumeRecent(i){const t=(S.recentPlayed||[])[i];if(t)setTrack({...t},true)}
 function shareBook(id){
  const b=getBook(id);if(!b)return;const txt=b.title+" — "+(b.author||"")+" (PadhoSuno)";
- if(navigator.share){navigator.share({title:b.title,text:txt,url:b.src||location.href}).catch(()=>{})}else copyText(txt+" "+(b.src||location.href));
+ const link=/^https?:/.test(location.href)?location.href.split(/[?#]/)[0]+"?book="+id:(b.src||location.href);
+ if(navigator.share){navigator.share({title:b.title,text:txt,url:link}).catch(()=>{})}else copyText(txt+" "+link);
 }
 function promptInstall(){
  if(window._dp){window._dp.prompt();window._dp=null;const ib=$("#installBtn");if(ib)ib.classList.add("hidden")}
@@ -1268,6 +1264,137 @@ function renderDharma(){
  if(el){const dh=ALLPODS().filter(p=>p.cat==="Dharma");el.innerHTML=dh.length?dh.map(podCard).join(""):'<p class="muted small">Dharma shows load ho rahe hain… 🔄 Pull Episodes dabayein।</p>'}
  renderMantras();updateJaapUI();medDisp();
 }
+/* ---------- sab kuch add: kids, morning, voice, profiles, auto-night, nature, sleep stories ---------- */
+function toggleKids(){
+ S.settings=S.settings||{};S.settings.kids=!S.settings.kids;
+ document.body.classList.toggle("kids",S.settings.kids);save(true);renderBooks();renderShortcuts();
+ toast(S.settings.kids?"🧸 Kids Mode ON — sirf kahani, mantra aur seekhna":"Kids Mode off — poori duniya wapas");
+}
+function morningStart(){
+ toast("🌅 Subah ki shuruaat — Gayatri mantra");
+ playMantra(0);
+ setTimeout(()=>{stopMantra();playShow("real1")},9000);
+}
+function voiceSearch(){
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR)return toast("Is browser me voice search nahi hai — type karke khojein");
+ try{
+  const r=new SR();r.lang="hi-IN";r.interimResults=false;
+  r.onresult=e=>{const t=e.results[0][0].transcript;const inp=$("#globalSearch");if(inp){inp.value=t;inp.dispatchEvent(new Event("input",{bubbles:true}))}};
+  r.onerror=()=>toast("🎙️ Awaz samajh nahi aayi — phir bolke dekhein");
+  r.start();toast("🎙️ Boliye…");
+ }catch(e){toast("🎙️ Voice search shuru nahi hua")}
+}
+function applyAutoNight(){
+ if(!(S.settings&&S.settings.autoNight))return;
+ const h=new Date().getHours();
+ document.documentElement.dataset.theme=(h>=18||h<6)?"dark":"light";
+}
+function setAutoNight(v){S.settings=S.settings||{};S.settings.autoNight=v;save(true);applyAutoNight();toast(v?"🌇 Auto Night ON — suraj dhalte hi dark":"Auto Night off")}
+function setUiFont(v){document.body.style.zoom=v;S.settings=S.settings||{};S.settings.uiFont=v;save(true);toast("UI size "+Math.round(v*100)+"% — dhyan dein page zoom off rakhein")}
+function setYearGoal(v){const n=Math.max(1,Math.min(100,parseInt(v)||12));S.settings=S.settings||{};S.settings.yearGoal=n;save(true);renderHabit();toast("📚 Saal ka goal: "+n+" किताबें")}
+let activeProfile=localStorage.getItem("padhosuno_profile")||"Mera";
+function getProfiles(){try{const a=JSON.parse(localStorage.getItem("padhosuno_profiles")||'["Mera"]');return Array.isArray(a)&&a.length?a:["Mera"]}catch(e){return["Mera"]}}
+function profileKey(n){return "padhosuno_state_"+n}
+function saveProfileSnapshot(){try{localStorage.setItem(profileKey(activeProfile),JSON.stringify(S))}catch(e){}}
+function switchProfile(name){
+ if(!name||name===activeProfile)return;
+ saveProfileSnapshot();localStorage.setItem("padhosuno_profile",name);
+ try{const raw=localStorage.getItem(profileKey(name));if(raw)localStorage.setItem("padhosuno_v2",raw);else localStorage.removeItem("padhosuno_v2")}catch(e){}
+ location.reload();
+}
+function createProfile(){
+ const raw=prompt("Naya profile naam likhein (jaise: Kids, Parivar):");if(!raw)return;
+ const n=raw.replace(/[^a-zA-Z0-9\u0900-\u097F _-]/g,"").trim().slice(0,20);if(!n)return;
+ const list=getProfiles();if(list.includes(n))return toast("Ye naam pehle se hai");
+ list.push(n);localStorage.setItem("padhosuno_profiles",JSON.stringify(list));switchProfile(n);
+}
+function renderProfiles(){
+ const el=$("#profileBox");if(!el)return;const list=getProfiles();
+ el.innerHTML="<b>👥 Profiles:</b> "+list.map((n,i)=>`<button class="miniBtn ${n===activeProfile?"on":""}" onclick="switchProfile(getProfiles()[${i}])">${esc(n)}${n===activeProfile?" ✓":""}</button>`).join(" ")+' <button class="miniBtn" onclick="createProfile()">＋ Naya Profile</button>';
+}
+function dblLike(){addCurrentToListen();if(navigator.vibrate)navigator.vibrate(20)}
+async function smartDownloadQueue(){
+ if(!S.queue||!S.queue.length)return toast("Queue khali hai — pehle kuch queue karein");
+ toast("📶 Smart Download: queue ke "+S.queue.length+" tracks background me download honge…");
+ for(const t of [...S.queue]){await cacheAudioByTrack(t)}
+ toast("✅ Smart Download poora — queue offline ready");
+}
+function shuffleDownloads(){
+ const ids=Object.keys(S.downloads||{}).filter(id=>!S.downloads[id].pending);
+ if(!ids.length)return toast("Pehle kuch download karein ⬇ episode/chapter par");
+ const id=ids[Math.floor(Math.random()*ids.length)];playDownload(id);toast("🔀 Shuffle: "+String(S.downloads[id].title).slice(0,40));
+}
+function playSleepStories(){
+ const pods=ALLPODS();const six=pods.find(p=>p.id==="real3"),ted=pods.find(p=>p.id==="real5");
+ let tracks=[];
+ if(six)tracks.push(...six.episodes.slice(0,6).map(e=>epTrack(e,{title:six.title,icon:six.icon,colors:six.colors,id:six.id,audio:six.audio})));
+ if(ted)tracks.push(...ted.episodes.slice(0,2).map(e=>epTrack(e,{title:ted.title,icon:ted.icon,colors:ted.colors,id:ted.id,audio:ted.audio})));
+ if(!tracks.length)return toast("Sleep stories abhi load nahi hue — 🔄 Pull Episodes dabayein");
+ S.queue=tracks;save(true);renderQueue();
+ const sel=$("#sleepSel");if(sel)sel.value="30";setSleep(30);updateNpTools();
+ setTrack(tracks[0],true);togglePlayerExpand(true);toast("🌙 Sleep stories — 30 min me band ho jayega, shubh ratri");
+}
+function renderWeekly(){
+ const el=$("#weeklyReport");if(!el)return;
+ const days=n=>{const a=[];for(let i=n-1;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);a.push(S.habit.log[d.toISOString().slice(0,10)]||0)}return a};
+ const cur=days(7),prev=days(14).slice(0,7),sum=a=>a.reduce((x,y)=>x+y,0);
+ const hlWeek=S.highlights.filter(h=>Date.now()-h.ts<7*864e5).length;
+ el.innerHTML=`<div class="panel" style="margin-bottom:14px"><h3 style="margin-top:0">📊 Hafta Report</h3><div class="statGrid" style="margin:8px 0"><div class="statCard"><b>${sum(cur)}</b>पिछले 7 दिन मिनट</div><div class="statCard"><b>${sum(cur)>=sum(prev)?"▲":"▼"} ${Math.abs(sum(cur)-sum(prev))}</b>पिछले हफ़्ते से अंतर</div><div class="statCard"><b>${hlWeek}</b>नई highlights</div><div class="statCard"><b>${Object.values(S.progress||{}).filter(p=>p.finished).length}</b>कुल finished किताबें</div></div><p class="muted small" style="margin:0">Roz thoda-thoda hi jeet hai — kal ka +10 aaj se behtar hai।</p></div>`;
+}
+function renderChallenge(){
+ const el=$("#challengeCard");if(!el)return;
+ const ch=S.challenge;
+ if(!ch||!ch.start){el.innerHTML=`<div class="panel" style="margin-bottom:14px;text-align:center"><h3 style="margin-top:0">🏆 7-Day Challenge</h3><p class="muted small">Saat din lagatar padho/suno — chhota goal, bada momentum।</p><button class="pillbtn accent" onclick="startChallenge()">Challenge शुरू करें (7 दिन)</button></div>`;return}
+ const dayKey=i=>{const d=new Date(ch.start+"T00:00:00");d.setDate(d.getDate()+i);return d.toISOString().slice(0,10)};
+ const slots=Array.from({length:7},(_,i)=>{const done=!!S.habit.log[dayKey(i)];return `<div class="yearSlot ${done?"filled":""}">${done?"✓":(i+1)}</div>`}).join("");
+ const doneN=Array.from({length:7},(_,i)=>S.habit.log[dayKey(i)]).filter(Boolean).length;
+ el.innerHTML=`<div class="panel" style="margin-bottom:14px;text-align:center"><h3 style="margin-top:0">🏆 7-Day Challenge — ${doneN}/7 दिन</h3><div class="yearSlots">${slots}</div><p class="muted small">${doneN>=7?"🎉 Challenge poora! Saat din lagatar — shabash!":"Roz sirf ek tap (+10) bhi kaafi hai shuruaat ke liye।"} <button class="miniBtn" onclick="S.challenge=null;save(true);renderChallenge()">Reset</button></p></div>`;
+}
+function startChallenge(){S.challenge={start:todayKey()};save();renderChallenge();toast("🏆 7-Day Challenge shuru! Aaj ka din count hoga jab aap padhenge/sunenge")}
+let autoJaap={on:false,timer:null};
+function toggleAutoJaap(){
+ const btn=$("#autoJaapBtn");
+ if(autoJaap.on){autoJaap.on=false;clearInterval(autoJaap.timer);try{speechSynthesis.cancel()}catch(e){}if(btn)btn.textContent="▶ Auto Jaap";return}
+ autoJaap.on=true;if(btn)btn.textContent="⏹ Auto Jaap Band";
+ const speak=()=>{jaapTap();try{const u=new SpeechSynthesisUtterance("ॐ नमः शिवाय");u.lang="hi-IN";u.rate=0.85;speechSynthesis.speak(u)}catch(e){}};
+ speak();autoJaap.timer=setInterval(speak,4500);
+ toast("📿 Auto Jaap shuru — har 4.5 sec ek jaap gin raha hai");
+}
+let mixCtx=null,mixNodes={};
+function mixEnsure(){if(mixCtx)return true;try{mixCtx=new(window.AudioContext||window.webkitAudioContext)();return true}catch(e){return false}}
+function noiseBuffer(){const len=Math.floor(mixCtx.sampleRate*3);const buf=mixCtx.createBuffer(1,len,mixCtx.sampleRate);const d=buf.getChannelData(0);let last=0;for(let i=0;i<len;i++){const w=Math.random()*2-1;last=(last+0.02*w)/1.02;d[i]=last*3.2}return buf}
+function mixSet(kind,val){
+ val=+val;if(!mixEnsure())return toast("Is device par audio context nahi khula");
+ if(mixCtx.resume)mixCtx.resume();
+ if(kind==="om"){
+  if(val>0&&!mixNodes.om){const o=mixCtx.createOscillator(),g=mixCtx.createGain();o.type="sine";o.frequency.value=136.1;o.connect(g);g.connect(mixCtx.destination);o.start();mixNodes.om={o,g}}
+  if(mixNodes.om)mixNodes.om.g.gain.setTargetAtTime(val/100*0.12,mixCtx.currentTime,0.4);
+  return;
+ }
+ let nd=mixNodes[kind];
+ if(val>0&&!nd){
+  const src=mixCtx.createBufferSource();src.buffer=noiseBuffer();src.loop=true;
+  const f=mixCtx.createBiquadFilter();f.type=kind==="rain"?"highpass":"bandpass";f.frequency.value=kind==="rain"?900:520;
+  const g=mixCtx.createGain();g.gain.value=0;src.connect(f);f.connect(g);g.connect(mixCtx.destination);src.start();
+  nd=mixNodes[kind]={src,g,f};
+  if(kind==="wind"){const lfo=mixCtx.createOscillator(),lg=mixCtx.createGain();lfo.frequency.value=0.13;lg.gain.value=180;lfo.connect(lg);lg.connect(f.frequency);lfo.start();nd.lfo=lfo}
+ }
+ if(nd)nd.g.gain.setTargetAtTime(val/100*(kind==="rain"?0.20:0.16),mixCtx.currentTime,0.5);
+}
+function mixStopAll(){
+ ["mixRain","mixWind","mixOm"].forEach(id=>{const e=document.getElementById(id);if(e)e.value=0});
+ if(!mixCtx)return;
+ if(mixNodes.om){try{mixNodes.om.g.gain.setTargetAtTime(0,mixCtx.currentTime,0.2);const o=mixNodes.om.o;setTimeout(()=>{try{o.stop()}catch(e){}},700)}catch(e){}delete mixNodes.om}
+ ["rain","wind"].forEach(k=>{const nd=mixNodes[k];if(nd){try{nd.g.gain.setTargetAtTime(0,mixCtx.currentTime,0.2);const sr=nd.src,lf=nd.lfo;setTimeout(()=>{try{sr.stop();if(lf)lf.stop()}catch(e){}},700)}catch(e){}delete mixNodes[k]}});
+}
+function cycleSpeed(){const opts=[0.75,1,1.25,1.5,1.75,2];const cur=audioEl.playbackRate||1;const nx=opts.find(x=>x>cur+0.01)||0.75;setSpeed(nx);const sel=$("#speedSel");if(sel){let done=false;[...sel.options].forEach(o=>{if(+o.value===nx){sel.value=nx;done=true}});if(!done)sel.selectedIndex=2}}
+function cycleSleep(){const opts=[0,10,15,30,60];const sel=$("#sleepSel");let cur=sel?+sel.value:0;let nx=opts[(opts.indexOf(cur)+1)%opts.length];if(nx===undefined)nx=10;if(sel)sel.value=nx;setSleep(nx);updateNpTools()}
+function updateNpTools(){try{const sb=$("#npSpeedBtn");if(sb)sb.innerHTML="⏩ "+(audioEl.playbackRate||1)+"×";const sl=$("#npSleepBtn");if(sl){const v=($("#sleepSel")||{}).value;sl.innerHTML="🌙 "+((v&&+v>0)?(v+" min"):"Sleep")}}catch(e){}}
+function renderRecent(){
+ const el=$("#recentList");if(!el)return;const list=S.recentPlayed||[];
+ el.innerHTML=list.length?list.slice(0,6).map((t,i)=>`<div class="contRow" onclick="resumeRecent(${i})"><div class="contThumb" style="background:linear-gradient(150deg,${(t.colors||["#7C2D12","#0F766E"])[0]},${(t.colors||["#7C2D12","#0F766E"])[1]})">${t.icon||"🎧"}</div><div class="grow"><b>${esc(t.title)}</b><small>${esc(t.sub||"")} • हाल में सुना</small></div><span class="contPill">▶ फिर सुनें</span></div>`).join(""):'<p class="muted small">अभी कुछ नहीं — पहला episode चलायें, यहाँ dikhega।</p>';
+}
 function renderOneClick(){
  const lb=$("#oneListenBtn"),rb=$("#oneReadBtn");if(!lb||!rb)return;
  const lt=S.lastTrack;lb.textContent=lt?("🎧 "+String(lt.title).slice(0,34)+" — सुनें"):"🎧 BBC Hindi — अभी सुनें";
@@ -1289,7 +1416,7 @@ function toggleMinimal(force,silent){
  const b=$("#minimalBtn");if(b){b.setAttribute("aria-pressed",on?"true":"false");b.textContent=on?"◐ Compact":"◐ Full"}
  if(!silent)toast(on?"✨ Compact ON — saaf default interface, bas padho-suno":"Full view ON — saare panels aur buttons wapas");
 }
-function applyMinimal(){document.body.classList.add("minimal");document.body.classList.toggle("noTrack",!S.lastTrack);S.settings=S.settings||{};S.settings.minimal=true;save(true)}
+function applyMinimal(){document.body.classList.add("minimal");document.body.classList.toggle("noTrack",!S.lastTrack);document.body.classList.toggle("kids",!!(S.settings&&S.settings.kids));if(S.settings&&S.settings.uiFont)document.body.style.zoom=S.settings.uiFont;S.settings=S.settings||{};S.settings.minimal=true;save(true)}
 
 let tabsIdleTimer=null;
 function pokeTabs(){document.body.classList.remove("tabsHidden");clearTimeout(tabsIdleTimer);if(window.matchMedia&&matchMedia("(max-width:640px)").matches){tabsIdleTimer=setTimeout(()=>document.body.classList.add("tabsHidden"),3000)}}
@@ -1377,7 +1504,17 @@ function init(){
  $("#featureList").innerHTML=FEATURES100.map((f,i)=>`<div><b>${i+1}.</b> ${esc(f)}</div>`).join("")+`<div style="background:#FEF3C7;border-color:#FCD34D">➕ <b>और हर हफ़्ते:</b> नई किताबें/podcasts Catalogue में जुड़ते रहते हैं — कभी मत रुकिए!</div>`;
  drawQuote();
  $("#reader").dataset.rt=S.settings.rt||"paper";
- applyMinimal();renderOneClick();renderTodayBar();renderMegaRecent();pokeTabs();renderDharma();
+ applyMinimal();renderOneClick();renderTodayBar();renderMegaRecent();pokeTabs();renderProfiles();
+ const _gi=$("#goalInput");if(_gi)_gi.value=S.habit.goal||30;
+ const _an=$("#autoNightChk");if(_an)_an.checked=!!(S.settings&&S.settings.autoNight);
+ const _uf=$("#uiFontSel");if(_uf)_uf.value=String((S.settings&&S.settings.uiFont)||1);
+ const _yg=$("#yearGoalInput");if(_yg)_yg.value=(S.settings&&S.settings.yearGoal)||12;
+ applyAutoNight();setInterval(applyAutoNight,60000);
+ try{const _qp=new URLSearchParams(location.search);const _bk=_qp.get("book"),_pl=_qp.get("play"),_sh=_qp.get("show"),_vw=_qp.get("view")||(location.hash||"").slice(1);
+  if(_vw&&["home","books","listen","library","live","watch","highlights","habit"].includes(_vw))setTimeout(()=>go(_vw),300);
+  if(_sh)setTimeout(()=>playShow(_sh),600);
+  if(_pl)setTimeout(()=>{const pi=ALLPODS().findIndex(pp=>pp.episodes.some(e=>e.id===_pl));const ei=pi>=0?ALLPODS()[pi].episodes.findIndex(e=>e.id===_pl):-1;if(pi>=0&&ei>=0)playPodEp(pi,ei)},900);
+  if(_bk)setTimeout(()=>openBook(_bk),1200);}catch(e){}renderDharma();
  window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();window._dp=e;const ib=$("#installBtn");if(ib)ib.classList.remove("hidden")});
  window.addEventListener("offline",()=>toast("📴 Offline — downloads aur cached kitabein chalengi"));
  window.addEventListener("online",()=>toast("🌐 Back online"));

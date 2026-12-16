@@ -16,7 +16,7 @@
 <body>
 <header id="topbar">
   <div class="brand" onclick="go('home')"><span class="logo">पुस्तक<span>सुनो</span></span><small id="tagline">Padho • Suno • Seekho — 100% FREE</small></div>
-  <div class="topsearch"><input id="globalSearch" placeholder="🔍 खोजें — Premchand, Kabir, podcast, पैसे…"></div>
+  <div class="topsearch" style="display:flex;gap:6px;align-items:center"><input id="globalSearch" placeholder="🔍 खोजें — Premchand, Kabir, podcast, पैसे…" style="flex:1"><button class="iconbtn" id="voiceBtn" onclick="voiceSearch()" title="Bolkar khojein">🎙️</button></div>
   <div class="topactions">
     <button class="iconbtn" id="langBtn" title="हिंदी / English UI">हिं</button>
     <button class="iconbtn" id="themeBtn" title="Dark / Light">🌙</button>
@@ -122,7 +122,7 @@
     <p id="dbStatus" class="muted small" style="margin:8px 0 2px">Phone me 170 curated किताबें ready hain; iske upar lakhon aur — naam likho, source chuno, results seedha neeche grid me aayenge। Summary card se hi khulegi, audiobook ▶ se chalegi, ❤️ se hamesha ke liye library me save hogi।</p>
     <div class="rowbtns"><button class="miniBtn" onclick="dbSaveAll()">❤️ इस Page की सब Wishlist में डालें</button><button class="miniBtn hidden" id="dbNextBtn" onclick="dbNext()">और लायें (Next Page) →</button></div>
   </div>
-  <div class="panel" style="margin-bottom:8px">
+  <div class="panel kidsHide" style="margin-bottom:8px">
     <div class="headRow" style="margin-top:0"><h2 style="margin:0;font-family:'Noto Serif Devanagari',serif">🏆 Best Books Suggestions — Business • Money • Finance</h2>
     <button class="pillbtn accent" onclick="addTopBusinessToWishlist()">❤️ Top 10 Wishlist में डालें</button></div>
     <p class="muted small">दुनिया के सबसे प्रसिद्ध पैसा/business किताबें — हर card पर ❤️ Wishlist, 📖 पूरा Summary पढ़ें, 🎧 Summary सुनें (audiobook-style)। नीचे ◉ Status से Pending → Reading → Completed बदलें।</p>
@@ -150,13 +150,20 @@
         <h3>📿 Jaap Counter</h3>
         <button id="jaapBtn" onclick="jaapTap()">0</button>
         <p class="muted small" id="jaapInfo" style="margin:10px 0">Tap करके ginna शुरू karein — 108 par mala poori</p>
-        <div class="rowbtns" style="justify-content:center"><button class="miniBtn" onclick="resetJaap()">Reset</button><button class="miniBtn" onclick="playMantra(0)">▶ Gayatri सुनायें</button></div>
+        <div class="rowbtns" style="justify-content:center"><button class="miniBtn" onclick="resetJaap()">Reset</button><button class="miniBtn" onclick="playMantra(0)">▶ Gayatri सुनायें</button><button class="miniBtn" id="autoJaapBtn" onclick="toggleAutoJaap()">▶ Auto Jaap</button></div>
       </div>
       <div class="panel" style="text-align:center">
         <h3>🧘 Meditation Timer</h3>
         <div id="medCircle">ॐ</div>
         <p id="medTime" style="font-size:23px;font-weight:800;margin:10px 0 4px">5:00</p>
         <div class="rowbtns" style="justify-content:center"><select id="medMins" onchange="medSetMins(this.value)"><option value="2">2 min</option><option value="5" selected>5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="20">20 min</option></select><button class="miniBtn play" id="medBtn" onclick="medToggle()">▶ ध्यान शुरू करें</button></div>
+        <div style="margin-top:14px;text-align:left">
+          <b style="font-size:13px">🌿 Nature Sounds Mixer</b>
+          <label class="check" style="margin-top:8px">🌧️ Baarish <input type="range" id="mixRain" min="0" max="100" value="0" oninput="mixSet('rain',this.value)"></label>
+          <label class="check" style="margin-top:6px">🍃 Hawa <input type="range" id="mixWind" min="0" max="100" value="0" oninput="mixSet('wind',this.value)"></label>
+          <label class="check" style="margin-top:6px">🕉️ Om Drone <input type="range" id="mixOm" min="0" max="100" value="0" oninput="mixSet('om',this.value)"></label>
+          <div class="rowbtns" style="justify-content:center"><button class="miniBtn" onclick="mixStopAll()">⏹ Mixer Band</button></div>
+        </div>
         <p class="muted small">Saans ke saath circle dekhein — ghanti session ke shuru aur ant me</p>
       </div>
     </div>
@@ -189,7 +196,9 @@
   <h2 class="secTitle">📻 Audiobooks — कोई भी किताब सुनो (Text-to-Speech, हिंदी आवाज़)</h2>
   <div class="shelf" id="audiobookShelf"></div>
   <div class="panel"><div style="display:flex;align-items:center;gap:10px"><h3 style="margin:0">🎵 My Queue / मेरी Playlist</h3><button class="miniBtn" style="margin-left:auto" onclick="clearQueue()">🗑 Clear Queue</button></div><div id="queueList"><p class="muted">Queue खाली है — किसी episode पर “＋ Queue” दबाएँ।</p></div>
-  <h3 style="margin-top:16px">⬇ Downloaded — Offline (Background)</h3><div id="downloadedList"><p class="muted small">अभी कुछ download नहीं — episode/chapter पर ⬇ दबाएँ, background me cache hoga aur bina internet chalega।</p></div></div>
+  <h3 style="margin-top:16px">⬇ Downloaded — Offline (Background)</h3>
+  <div class="rowbtns"><button class="miniBtn" onclick="shuffleDownloads()">🔀 Shuffle Downloads</button><button class="miniBtn" onclick="smartDownloadQueue()">📶 Queue Download (Background)</button><button class="miniBtn" onclick="playSleepStories()">🌙 Sleep Stories</button></div>
+  <div id="downloadedList"><p class="muted small">अभी कुछ download नहीं — episode/chapter पर ⬇ दबाएँ, background me cache hoga aur bina internet chalega।</p></div></div>
 </section>
 
 <!-- ============ LIBRARY ============ -->
@@ -241,6 +250,8 @@
 <section class="view" id="view-habit">
   <div class="pageHead"><h1>🔥 Reading + Listening Habit</h1><p>Streak • Daily goal • Pomodoro timer • Badges — छोटा रोज़, बड़ा बदलाव</p></div>
   <div id="readingGoals"></div>
+  <div id="weeklyReport"></div>
+  <div id="challengeCard"></div>
   <div id="habitDashboard"></div>
   <div class="duoGrid">
     <div class="panel"><h3>⏱️ Focus Timer (Pomodoro)</h3><div id="pomodoro"></div></div>
@@ -357,7 +368,7 @@
   <button class="closeX" onclick="togglePlayerExpand(false)">✕</button>
   <button class="sheetMin" onclick="togglePlayerExpand(false)" title="Minimise">⌄</button>
   <div class="npTabs"><button id="npTabMain" class="on" onclick="npTab('main')">Now Playing</button><button id="npTabDetails" onclick="npTab('details')">Details</button><button id="npTabQueue" onclick="npTab('queue')">Queue</button></div>
-  <div class="expandCover" id="expCover">🎧</div><h2 id="expTitle"></h2><p id="expSub" class="muted"></p>
+  <div class="expandCover" id="expCover" ondblclick="dblLike()" title="Double-tap = Listen Later me daalein">🎧</div><h2 id="expTitle"></h2><p id="expSub" class="muted"></p>
   <div class="seekWrap wide"><span id="expCur">0:00</span><input type="range" id="seekBar2" min="0" max="1000" value="0" oninput="seekTo(this.value)"><span id="expDur">0:00</span></div>
   <div class="expCtrls">
     <button onclick="prevTrack()">⏮</button><button onclick="seekBy(-20)" title="20 sec peeche">↺20</button><button class="playHuge" onclick="togglePlay()" id="playBtn2"><svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button><button onclick="seekBy(20)" title="20 sec aage">↻20</button><button onclick="nextTrack()">⏭</button>
@@ -452,6 +463,10 @@
   <button class="pillbtn accent" onclick="applySyncCode()">इस device पर लागू करें ↻</button>
   <h3>⚙️ पसंद Customize करें</h3>
   <div class="rowbtns"><span>App Theme:</span><button class="pillbtn" onclick="setAppTheme('light')">☀️ Light</button><button class="pillbtn" onclick="setAppTheme('dark')">🌙 Dark</button><span>Daily Goal:</span><input type="number" id="goalInput" min="5" max="240" style="width:80px" onchange="setGoal(this.value)"> min</div>
+  <div class="rowbtns"><label class="check"><input type="checkbox" id="autoNightChk" onchange="setAutoNight(this.checked)"> 🌇 Auto Night (sunset par dark)</label>
+  <span>UI Size:</span><select id="uiFontSel" onchange="setUiFont(this.value)" style="padding:8px;border-radius:10px"><option value="1">100%</option><option value="1.12">112%</option><option value="1.25">125%</option></select>
+  <span>Saal ka goal:</span><input type="number" id="yearGoalInput" min="1" max="100" style="width:76px" onchange="setYearGoal(this.value)"> किताबें</div>
+  <div id="profileBox" style="margin:6px 0"></div>
   <p class="muted small">📱 Phone पर: browser menu → “Add to Home Screen” — app जैसा icon बन जाएगा। Desktop पर उसी तरह Install करें।</p>
 </div></div>
 
