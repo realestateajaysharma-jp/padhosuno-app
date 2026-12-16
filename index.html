@@ -109,6 +109,27 @@
     <div class="inlineForm"><input id="customPodUrl" placeholder="अपना MP3 / Podcast link यहाँ डालें…"><input id="customPodTitle" placeholder="नाम (optional)"><button class="pillbtn accent" onclick="addCustomPodcast()">＋ जोड़ें</button></div>
   </div>
   <div class="grid" id="podsGrid"></div>
+  <div class="panel" style="margin-top:20px">
+    <div class="headRow" style="margin-top:0"><h2 style="margin:0;font-family:'Noto Serif Devanagari',serif;font-size:22px">🎧 AudioAZ — Free Audiobooks <span class="muted" style="font-size:12px;font-family:Inter">(LibriVox classics • audioaz.com)</span></h2>
+    <a class="pillbtn" style="text-decoration:none" href="https://audioaz.com/en" target="_blank" rel="noopener">↗ AudioAZ.com</a></div>
+    <p class="muted small">हज़ारों free public-domain audiobooks — यहाँ search करो, ▶ दबाओ, अध्याय हमारे player में चलेंगे (queue, speed, sleep timer सब मिलेगा)। किताब ❤️ से आपकी library में save हो जाएगी।</p>
+    <div class="inlineForm">
+      <input id="aazQ" placeholder="🔍 Audiobook खोजें — pride prejudice, dracula, sherlock, business…" style="flex:2" onkeydown="if(event.key==='Enter')aazSearch()">
+      <button class="pillbtn accent" onclick="aazSearch()">खोजें 🔍</button>
+    </div>
+    <div class="filterBar" style="padding-top:10px">
+      <button onclick="aazPreset('ghost horror')">👻 Horror</button><button onclick="aazPreset('science fiction')">🚀 Sci-Fi</button>
+      <button onclick="aazPreset('mystery detective')">🕵️ Mystery</button><button onclick="aazPreset('romance')">💌 Romance</button>
+      <button onclick="aazPreset('children fairy tales')">🧸 Kids</button><button onclick="aazPreset('philosophy stoicism')">🏛️ Philosophy</button>
+      <button onclick="aazPreset('business success')">💰 Business</button><button onclick="aazPreset('India Gandhi Ramayana')">🇮🇳 India</button>
+      <button onclick="aazLoadFeatured()">⭐ Featured</button>
+    </div>
+    <p id="aazStatus" class="muted small"></p>
+    <div class="grid" id="aazGrid"></div>
+    <h3 style="margin-top:8px">📌 मेरी AudioAZ Library</h3>
+    <div id="aazSaved"><p class="muted small">अभी कोई save नहीं — किसी card पर ❤️ दबाएँ।</p></div>
+    <p class="muted small">Audiobooks: AudioAZ (audioaz.com) के सौजन्य से — LibriVox volunteers की public-domain recordings, streams उनके archive स्रोतों से।</p>
+  </div>
   <h2 class="secTitle">📚🎧 Audiobook Summaries — किताबों के सारांश सुनें <span class="muted" style="font-size:13px;font-family:Inter">(हर summary ~10-15 min listening)</span></h2>
   <p class="muted" style="margin-top:-6px">पूरी किताब घंटों की है — यहाँ उसके मुख्य विचार सारांश में: 📖 पढ़ें या 🎧 सुनें, फिर highlights बनाएं।</p>
   <div class="shelf" id="summaryShelf"></div>
@@ -185,6 +206,18 @@
   <div class="filterBar" id="liveCats" style="padding-top:2px"></div>
   <p id="liveStatus" class="muted"></p>
   <div class="grid" id="liveGrid"></div>
+  <div class="panel" style="margin-top:22px">
+    <div class="headRow" style="margin-top:0"><h2 style="margin:0;font-family:'Noto Serif Devanagari',serif;font-size:22px">🔎 Mega Search — Ek Search, Saare Sources</h2>
+    <a class="pillbtn" style="text-decoration:none" href="https://welib.gl/" target="_blank" rel="noopener">↗ WeLib (welib.gl)</a></div>
+    <p class="muted small">Ek hi naam likho — **Open Library + Google Books + Internet Archive + AudioAZ 🎧 + WeLib discovery** sab ek saath khangala jayega, lakhon kitaboo me se sahi wali yahin milegi. Padho/suno hamesha legal source se khulta hai; WeLib card sirf *dhoondhne* ke liye hai (uski apni site par khulta hai).</p>
+    <div class="inlineForm">
+      <input id="megaQ" placeholder="🔍 Kitab / author likhein — atomic habits, dracula, प्रेमचंद, sherlock…" style="flex:2" onkeydown="if(event.key==='Enter')megaSearch()">
+      <button class="pillbtn accent" onclick="megaSearch()">Mega खोजें 🚀</button>
+      <button class="pillbtn" onclick="megaWelib()">WeLib पर खोजें ↗</button>
+    </div>
+    <p id="megaStatus" class="muted small"></p>
+    <div class="grid" id="megaGrid"></div>
+  </div>
   <div class="rowbtns" style="justify-content:center">
     <button class="pillbtn" onclick="fetchLive(live.page-1)">← पिछला Page</button>
     <b id="livePageInfo"></b>

@@ -7,7 +7,7 @@ let toastT;function toast(m){const t=$("#toast");t.textContent=m;t.classList.add
 
 /* ---------- state ---------- */
 let S;
-const DEF={progress:{},lists:{wishlist:[],toread:[],tolisten:[],done:[]},highlights:[],myBooks:[],customPods:[],queue:[],bookmarks:{},podProg:{},epDone:{},extraEps:{},realPods:null,realPodsTs:0,yt:[],ig:[],habit:{log:{},goal:30,checks:{}},settings:{theme:"dark",accent:"#C2410C",rt:"paper",fs:19,lh:17,w:76,font:"serif",mode:"scroll",bright:100},finishedCount:0,secToday:0};
+const DEF={progress:{},lists:{wishlist:[],toread:[],tolisten:[],done:[]},highlights:[],myBooks:[],customPods:[],queue:[],bookmarks:{},podProg:{},epDone:{},extraEps:{},realPods:null,realPodsTs:0,aazSaved:[],yt:[],ig:[],habit:{log:{},goal:30,checks:{}},settings:{theme:"dark",accent:"#C2410C",rt:"paper",fs:19,lh:17,w:76,font:"serif",mode:"scroll",bright:100},finishedCount:0,secToday:0};
 function load(){try{S={...structuredClone(DEF),...JSON.parse(localStorage.getItem("padhosuno_v2")||"{}")};S.lists={...structuredClone(DEF.lists),...(S.lists||{})};S.habit={...structuredClone(DEF.habit),...(S.habit||{})};S.settings={...DEF.settings,...(S.settings||{})}}catch(e){S=structuredClone(DEF)}}
 function save(silent){try{localStorage.setItem("padhosuno_v2",JSON.stringify(S));if(!silent){const el=$("#syncStatus");if(el)el.textContent="✓ Saved "+new Date().toLocaleTimeString()+" — this device (auto-sync local). Use Sync Code for other devices."}}catch(e){toast("⚠️ Storage full — थोड़ी बड़ी uploaded किताबें कम करें या Backup download करें")}}
 load();
@@ -31,7 +31,7 @@ function statusSelect(id){const cur=currentStatus(id);return `<select class="sta
 
 /* ---------- navigation ---------- */
 let libTab="continue",bookFilter="सभी",podFilter="सभी",searchQ="";
-function go(v){$$(".view").forEach(x=>x.classList.toggle("active",x.id==="view-"+v));$$("#mainNav button").forEach(b=>b.classList.toggle("active",b.dataset.nav===v));window.scrollTo({top:0,behavior:"smooth"});if(v==="library")renderLib();if(v==="highlights")drawQuote();if(v==="habit")renderHabit();if(v==="watch")renderWatch();if(v==="live"&&!live.items.length)fetchLive(1);if(v==="books")renderBest()}
+function go(v){$$(".view").forEach(x=>x.classList.toggle("active",x.id==="view-"+v));$$("#mainNav button").forEach(b=>b.classList.toggle("active",b.dataset.nav===v));window.scrollTo({top:0,behavior:"smooth"});if(v==="library")renderLib();if(v==="highlights")drawQuote();if(v==="habit")renderHabit();if(v==="watch")renderWatch();if(v==="live"&&!live.items.length)fetchLive(1);if(v==="books")renderBest();if(v==="listen"){renderAazSaved();if(typeof aazState!=="undefined"&&!aazState.loaded){aazState.loaded=true;aazLoadFeatured()}}}
 function openModal(id){$("#"+id).classList.remove("hidden")}function closeModal(id){$("#"+id).classList.add("hidden")}
 $$(".modal").forEach(m=>m.addEventListener("click",e=>{if(e.target===m)m.classList.add("hidden")}));
 
@@ -308,6 +308,7 @@ let R={book:null,chapters:[],chap:0,page:0,mode:"scroll"};
 let pdfSess=null;
 function openBook(id,listen=false){
  const b=getBook(id);if(!b)return;
+ if(listen&&b.aazChapters&&b.aazChapters.length){playAazBook(b);return}
  const rawCh=b.chapters&&b.chapters.length?b.chapters:bookText(b);
  const chapters=rawCh.map(c=>Array.isArray(c)?[c[0],c.slice(1).flatMap(x=>Array.isArray(x)?x:[x])]:c);
  R={book:b,chapters,chap:Math.min(prog(id).chap||0,chapters.length-1),page:0,mode:S.settings.mode||"scroll"};
@@ -640,6 +641,7 @@ function watchIg(i){const e=S.ig[i];if(!e)return;
 async function fetchTextAny(targetUrl){
  const tries=[targetUrl,
   "https://api.allorigins.win/raw?url="+encodeURIComponent(targetUrl),
+  "https://api.codetabs.com/v1/proxy?quest="+encodeURIComponent(targetUrl),
   "https://api.allorigins.win/get?url="+encodeURIComponent(targetUrl),
   "https://corsproxy.io/?url="+encodeURIComponent(targetUrl)];
  for(const u of tries){try{const r=await fetchTimeout(u,7000);if(!r.ok)continue;const t=await r.text();
@@ -716,6 +718,254 @@ function renderWatch(){
    return `<div style="border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0;background:var(--bg)"><b>${label}: ${esc(e.title||"")}</b><br><small class="muted">${e.kind==="channel"?(e.videos?e.videos.length+" latest videos • ":"")+"पूरा channel uploads player से देखें":e.kind==="playlist"?"पूरी playlist क्रम से देखें, या कोई video thumbnail से":""}</small>
    <div class="rowbtns"><button class="miniBtn play" onclick="watchYtEntry(${i})">▶ Watch ${e.kind==="channel"?"Channel":e.kind==="playlist"?"Playlist":"Video"}</button><a class="miniBtn" style="text-decoration:none" href="${e.kind==="channel"?"https://www.youtube.com/channel/"+e.channelId:e.url}" target="_blank" rel="noopener">↗ YouTube</a><button class="miniBtn" onclick="removeYt(${i})">🗑</button></div>${ytThumbsHTML(e,i)}</div>`}).join(""):'<p class="muted small">अभी कोई YouTube link save नहीं — ऊपर channel/playlist/video link डालें।</p>'}
  const ic=$("#igSaved");if(ic){ic.innerHTML=S.ig.length?S.ig.map((e,i)=>`<div class="listItem"><div class="thumb" style="background:linear-gradient(150deg,#833AB4,#E1306C)">📸</div><div class="grow"><b>${esc(e.title)}</b><small class="muted">${e.kind==="profile"?"Profile — ↗ Instagram में खुलता है":"Reel/Post — यहीं embed से चलता है (public हो तो)"}</small></div><button class="miniBtn play" onclick="watchIg(${i})">▶ ${e.kind==="profile"?"खोलें":"Watch"}</button><a class="miniBtn" style="text-decoration:none" href="${e.url}" target="_blank" rel="noopener">↗ IG</a><button class="miniBtn" onclick="removeIg(${i})">🗑</button></div>`).join(""):'<p class="muted small">अभी कोई Instagram link save नहीं — reel का share link डालें।</p>'}
+}
+
+/* ---------- 🎧 AudioAZ free audiobooks (audioaz.com) ---------- */
+let aazState={items:[],cache:{},loaded:false};
+const AAZ_STARTER=[
+ {slug:"animal-farm",title:"Animal Farm",author:"George Orwell",cover:""},
+ {slug:"dracula-by-bram-stoker",title:"Dracula",author:"Bram Stoker",cover:""},
+ {slug:"pride-and-prejudice-by-jane-austen",title:"Pride and Prejudice",author:"Jane Austen",cover:""},
+ {slug:"nineteen-eighty-four-1984-by-george-orwell-narrated-by-frank-muller",title:"Nineteen Eighty-Four (1984)",author:"George Orwell",cover:""},
+ {slug:"the-great-gatsby-version-5-by-f-scott-fitzgerald",title:"The Great Gatsby",author:"F. Scott Fitzgerald",cover:""},
+ {slug:"the-odyssey-by-homer",title:"The Odyssey",author:"Homer",cover:""},
+];
+function aazStatus(t){const e=$("#aazStatus");if(e)e.innerHTML=t}
+function aazCard(it,i){
+ return `<div class="bookCard" style="width:auto"><div class="liveCover" style="background:linear-gradient(150deg,#7C2D12,#0F766E)">
+ ${it.cover?`<img loading="lazy" src="${esc(it.cover)}" alt="${esc(it.title)} cover" onerror="this.remove()">`:""}
+ <div class="fallback"><span style="font-size:9px;letter-spacing:.15em;font-weight:800;opacity:.85">AUDIOAZ • AUDIOBOOK</span><span class="ct">${esc(it.title)}</span>${it.author?`<span style="font-size:11px;opacity:.9">${esc(it.author)}</span>`:""}</div></div>
+ <div class="bookMeta"><b>${esc(it.title)}</b>${it.author?`<small>${esc(it.author)}</small>`:""}<small class="muted"> • 🎧 AudioAZ (LibriVox)</small>
+ <div class="cardBtns"><button class="miniBtn play" onclick="playAazIdx(${i})">▶ Play Book</button><button class="miniBtn" onclick="saveAazIdx(${i})">❤️ Save</button><a class="miniBtn" style="text-decoration:none" href="https://audioaz.com/en/audiobook/${it.slug}" target="_blank" rel="noopener">↗ AudioAZ</a></div></div></div>`;
+}
+function renderAaz(){const g=$("#aazGrid");if(g)g.innerHTML=aazState.items.length?aazState.items.map(aazCard).join(""):'<div class="empty"><div class="big">🎧</div>Search karke audiobooks laayein — jaise "dracula", "sherlock holmes", "alice".</div>'}
+async function aazLoadFeatured(){
+ aazStatus("⏳ AudioAZ featured ला रहे हैं…");
+ let items=[];
+ try{const txt=await fetchTextAny("https://audioaz.com/en");
+  if(txt){const doc=new DOMParser().parseFromString(txt,"text/html");
+   doc.querySelectorAll('script[type="application/ld+json"]').forEach(sc=>{try{const j=JSON.parse(sc.textContent);if(j["@type"]==="ItemList"){(j.itemListElement||[]).forEach(el=>{const slug=(el.url||"").split("/audiobook/")[1];if(slug)items.push({slug,title:el.name||slug,author:"",cover:el.image||""})})}}catch(e){}});}}catch(e){}
+ if(!items.length)items=AAZ_STARTER;
+ aazState.items=items;renderAaz();
+ aazStatus("⭐ AudioAZ Featured — "+items.length+" free audiobooks। Search se hazaaron aur milengi।");
+}
+async function aazSearchTerm(q){
+ aazStatus("⏳ AudioAZ par \""+esc(q)+"\" खोज रहे हैं…");
+ const txt=await fetchTextAny("https://audioaz.com/en/search?q="+encodeURIComponent(q));
+ if(!txt){const fb=await archiveSearchItems(q);if(fb.length){aazState.items=fb;renderAaz();aazStatus("✅ AudioAZ direct nahi khula — same LibriVox recordings Archive.org se mili ("+fb.length+")। ▶ Play karein।");return} aazStatus("⚠️ AudioAZ/Archive load nahi hua — internet check karke phir koshish karein।");return}
+ const doc=new DOMParser().parseFromString(txt,"text/html");const seen=new Set();const items=[];
+ doc.querySelectorAll('a[href*="/audiobook/"]').forEach(a=>{
+  const m=(a.getAttribute("href")||"").match(/\/audiobook\/([a-z0-9-]+)/);if(!m)return;const slug=m[1];if(seen.has(slug))return;seen.add(slug);
+  const card=a.closest("li")||a.closest("article")||a.parentElement;
+  const img=a.querySelector("img")||(card?card.querySelector("img"):null);
+  let title=((img&&img.alt)||a.textContent||slug).replace(/\s+/g," ").trim().slice(0,85);
+  const ctxt=card?card.textContent.replace(/\s+/g," ").trim():"";
+  const am=ctxt.match(/\bby\s+([A-Z][A-Za-z .'\-]{2,42})/);
+  items.push({slug,title:title||slug.replace(/-/g," "),author:am?am[1].trim():"",cover:img?(img.getAttribute("src")||""):""});
+ });
+ if(!items.length){const fb=await archiveSearchItems(q);if(fb.length){aazState.items=fb;renderAaz();aazStatus("✅ AudioAZ search khali thi — Archive.org LibriVox se "+fb.length+" audiobooks mili।");return}}
+ aazState.items=items.slice(0,24);renderAaz();
+ aazStatus(items.length?("✅ "+items.length+" AudioAZ audiobooks मिलीं — ▶ Play dabayein, chapters hamare player me chalein ge।"):"Koi result nahi mila — doosra shabd try karein (jaise: dracula, alice, sherlock)।");
+}
+function aazSearch(){const q=($("#aazQ")?.value||"").trim();if(!q)return toast("पहले audiobook ka naam likhein 🔍");aazSearchTerm(q)}
+function aazPreset(q){const inp=$("#aazQ");if(inp)inp.value=q;aazSearchTerm(q)}
+async function fetchArchiveBook(id){
+ try{
+  const r=await fetchTimeout("https://archive.org/metadata/"+id,20000);if(!r.ok)return null;const j=await r.json();
+  const md=j.metadata||{};
+  const files=(j.files||[]).filter(f=>/\.(mp3|m4a|ogg)$/i.test(f.name)&&!/\.zip$/i.test(f.name));
+  const byKey=new Map();
+  for(const f of files){const kbm=f.name.match(/_(\d+)kb(?=\.)/i);const kb=kbm?parseInt(kbm[1]):0;const key=f.name.toLowerCase().replace(/_\d+kb(?=\.)/,"").replace(/\.(mp3|m4a|ogg)$/,"");const score=kb||256;const cur=byKey.get(key);if(!cur||score>cur.score)byKey.set(key,{f,score})}
+  const chosen=[...byKey.values()].map(x=>x.f).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+  if(!chosen.length)return null;
+  return {slug:"ia-"+id,title:md.title||id,author:md.creator||"",cover:"https://archive.org/services/img/"+id,
+   chapters:chosen.map((f,i)=>({id:"ia-"+id+"_c"+i,title:"Chapter "+(i+1),audio:"https://archive.org/download/"+id+"/"+encodeURIComponent(f.name)}))};
+ }catch(e){return null}
+}
+async function archiveSearchItems(q){
+ try{
+  const params=new URLSearchParams({q:q+" AND mediatype:audio",output:"json",rows:"10"});
+  params.append("fl[]","identifier");params.append("fl[]","title");params.append("fl[]","creator");params.append("sort[]","downloads desc");
+  const r=await fetchTimeout("https://archive.org/advancedsearch.php?"+params.toString(),20000);if(!r.ok)return[];
+  const j=await r.json();const docs=(j.response&&j.response.docs)||[];
+  return docs.map(d=>({slug:"ia-"+d.identifier,title:d.title||d.identifier,author:d.creator||"",cover:"https://archive.org/services/img/"+d.identifier,ia:true}));
+ }catch(e){return[]}
+}
+function aazMetaForSlug(slug){
+ const fromItems=aazState.items.find(x=>x.slug===slug)||AAZ_STARTER.find(x=>x.slug===slug);
+ if(fromItems)return fromItems;
+ return {slug,title:slug.replace(/-/g," ").replace(/\bby\b.*$/i,"").trim(),author:""};
+}
+async function fetchAazBook(slug){
+ if(aazState.cache[slug])return aazState.cache[slug];
+ if(slug.startsWith("ia-")){const b=await fetchArchiveBook(slug.slice(3));if(b){aazState.cache[slug]=b;return b}return null}
+ let book=null;
+ try{
+  const txt=await fetchTextAny("https://audioaz.com/en/audiobook/"+slug);
+  if(txt){
+   const doc=new DOMParser().parseFromString(txt,"text/html");
+   const og=(doc.querySelector('meta[property="og:title"]')||{}).content||slug;
+   let title=og.replace(/ \(\d+ chapters?\)/g,"").replace(/ - Free Audiobook$/,"").trim();
+   let author="";const bi=title.lastIndexOf(" by ");if(bi>2){author=title.slice(bi+4).trim();title=title.slice(0,bi).trim()}
+   const cover=(doc.querySelector('meta[property="og:image"]')||{}).content||"";
+   const found=[...txt.matchAll(/https?:\/\/[^\s"'\\]+?\.(?:mp3|m4a|aac|ogg)(?:\?[^"'\\]*)?/gi)].map(m=>m[0].split("?cnt=")[0]);
+   const audios=[...new Set(found)];
+   if(audios.length){
+    const ctitles=[...txt.matchAll(/"title":"((?:CHAPTER|Chapter|PART|Part|Book|BOOK)[^"]{0,70})"/g)].map(m=>m[1]);
+    const useTitles=ctitles.length===audios.length;
+    book={slug,title:title||slug,author,cover,chapters:audios.map((u,i)=>({id:slug+"_c"+i,title:useTitles?ctitles[i]:"Chapter "+(i+1),audio:u}))};
+   }
+  }
+ }catch(e){}
+ if(!book){
+  const meta=aazMetaForSlug(slug);
+  const cands=await archiveSearchItems(meta.title||slug.replace(/-/g," "));
+  for(const c of cands.slice(0,5)){const b=await fetchArchiveBook(c.slug.slice(3));if(b&&b.chapters.length>=1){book=b;break}}
+ }
+ if(book)aazState.cache[slug]=book;
+ return book;
+}
+function aazTracks(book){return book.chapters.map(ch=>({id:ch.id,title:ch.title,sub:book.title+" • AudioAZ",icon:"🎧",colors:["#7C2D12","#0F766E"],audio:ch.audio,podId:book.slug}))}
+function playAazTracks(book){
+ const tr=aazTracks(book);if(!tr.length)return;
+ S.queue=tr;save(true);renderQueue();setTrack(tr[0],true);
+ toast("🎧 "+book.title+" — "+tr.length+" chapters (AudioAZ)");
+}
+async function playAazIdx(i){
+ const it=aazState.items[i];if(!it)return;
+ aazStatus("⏳ \""+esc(it.title)+"\" ke chapters ला रहे हैं…");
+ const book=await fetchAazBook(it.slug);
+ if(!book||!book.chapters.length){aazStatus("⚠️ Is page se audio chapters nahi mile — seedha AudioAZ par sunein: <a href='https://audioaz.com/en/audiobook/"+it.slug+"' target='_blank' rel='noopener'>AudioAZ ↗</a>");return}
+ playAazTracks(book);aazStatus("▶ Chal raha hai: <b>"+esc(book.title)+"</b> ("+book.chapters.length+" chapters) — player me queue/speed/sleep timer sab milega।");
+}
+function playAazBook(b){if(!b.aazChapters||!b.aazChapters.length)return;playAazTracks({...b,slug:b.sourceKey||b.id,chapters:b.aazChapters})}
+async function saveAazIdx(i){return saveAazItem(aazState.items[i])}
+async function saveAazItem(it){
+ if(!it)return;
+ if((S.aazSaved||[]).some(x=>x.slug===it.slug)||S.myBooks.some(x=>x.sourceKey===it.slug))return toast("यह AudioAZ book पहले से save है 🎧");
+ aazStatus("⏳ Save karne ke liye chapters la rahe hain…");
+ const book=await fetchAazBook(it.slug);if(!book)return aazStatus("⚠️ Chapters nahi mile — ↗ AudioAZ se sun sakte hain।");
+ S.aazSaved=S.aazSaved||[];S.aazSaved.unshift(book);
+ const mb={id:"az"+Date.now(),title:book.title,author:book.author||"AudioAZ / LibriVox",genre:"Audiobook",lang:"en",pages:Math.max(1,book.chapters.length*12),rating:5,series:"🎧 AudioAZ",desc:"AudioAZ free audiobook • "+book.chapters.length+" chapters",icon:"🎧",colors:["#7C2D12","#0F766E"],freeFull:false,kind:"AudioAZ",sourceKey:book.slug,src:"https://audioaz.com/en/audiobook/"+book.slug,aazChapters:book.chapters,chapters:[[book.title+" — AudioAZ Audiobook",[book.title+" — "+(book.author||"")+"\n\n▶ Sunne ke liye My Library / yahan iski row par 🎧 ya Play dabayein — saare chapters hamare player me queue ho jayenge.\n\nPoori details: https://audioaz.com/en/audiobook/"+book.slug]]]};
+ S.myBooks.unshift(mb);save();renderAazSaved();aazStatus("✅ <b>"+esc(book.title)+"</b> library me save! My Library → Uploaded me 🎧 se sunein।");toast("🎧 AudioAZ book save ho gayi!");
+}
+function renderAazSaved(){
+ const el=$("#aazSaved");if(!el)return;const arr=S.aazSaved||[];
+ el.innerHTML=arr.length?arr.map((b,i)=>`<div class="listItem"><div class="thumb" style="padding:0;overflow:hidden;position:relative;background:linear-gradient(150deg,#7C2D12,#0F766E)">🎧${b.cover?`<img src="${esc(b.cover)}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover" alt="" onerror="this.remove()">`:""}</div><div class="grow"><b>${esc(b.title)}</b><small class="muted">${esc(b.author||"")} • ${b.chapters?b.chapters.length:0} chapters • AudioAZ</small></div><button class="miniBtn play" onclick="playAazSaved(${i})">▶ Play</button><a class="miniBtn" style="text-decoration:none" href="https://audioaz.com/en/audiobook/${b.slug}" target="_blank" rel="noopener">↗</a><button class="miniBtn" onclick="removeAazSaved(${i})">🗑</button></div>`).join(""):'<p class="muted small">अभी कोई save नहीं — किसी card पर ❤️ दबाएँ।</p>';
+}
+async function playAazSaved(i){const b=(S.aazSaved||[])[i];if(!b)return;const book=b.chapters&&b.chapters.length?b:await fetchAazBook(b.slug);if(book)playAazTracks(book)}
+function removeAazSaved(i){S.aazSaved.splice(i,1);save(true);renderAazSaved()}
+
+/* ---------- 🔎 MEGA SEARCH: OpenLibrary + Google Books + Internet Archive + AudioAZ + WeLib(discovery) ---------- */
+let megaState={items:[]};
+function megaStatus(t){const e=$("#megaStatus");if(e)e.innerHTML=t}
+const MEGA_SRC_LABEL={ol:"Open Library",gb:"Google Books",ia:"Internet Archive",aaz:"AudioAZ 🎧",welib:"WeLib ↗"};
+const MEGA_SRC_COLOR={ol:["#7C2D12","#0F766E"],gb:["#1E3A8A","#2563EB"],ia:["#44403C","#78716C"],aaz:["#7C2D12","#EA580C"],welib:["#14532D","#16A34A"]};
+function megaNorm(s){return String(s||"").toLowerCase().replace(/[^a-z0-9\u0900-\u097F ]/g," ").replace(/\s+/g," ").trim().slice(0,60)}
+function megaCard(it,i){
+ const col=MEGA_SRC_COLOR[it.source]||["#44403C","#78716C"];
+ let btns="";
+ if(it.source==="aaz")btns=`<button class="miniBtn play" onclick="playMegaAaz(${i})">▶ Play</button><button class="miniBtn" onclick="saveMegaAaz(${i})">❤️ Save</button>`;
+ else if(it.source==="welib")btns=`<a class="miniBtn play" style="text-decoration:none" href="https://welib.gl/md5/${it.md5}" target="_blank" rel="noopener">↗ WeLib</a><button class="miniBtn" onclick="megaLegal(${i})">🔎 Legal Copy</button><button class="miniBtn" onclick="saveMega(${i},'wishlist')">❤️ Save</button>`;
+ else if(it.source==="ia"&&it.mediatype==="audio")btns=`<button class="miniBtn play" onclick="playMegaIa(${i})">▶ Listen</button><button class="miniBtn" onclick="openMegaSummary(${i},false)">📖 Summary</button><button class="miniBtn" onclick="saveMega(${i},'wishlist')">❤️</button>`;
+ else btns=`<button class="miniBtn play" onclick="openMegaSummary(${i},false)">📖 Summary</button><button class="miniBtn" onclick="openMegaSummary(${i},true)">🎧 सुनें</button><button class="miniBtn" onclick="saveMega(${i},'wishlist')">❤️</button><button class="miniBtn" onclick="saveMega(${i},'toread')">📖 TBR</button>`;
+ if(it.srcUrl&&it.source!=="welib")btns+=`<a class="miniBtn" style="text-decoration:none" href="${esc(it.srcUrl)}" target="_blank" rel="noopener">↗ Source</a>`;
+ return `<div class="bookCard" style="width:auto"><div class="liveCover" style="background:linear-gradient(150deg,${col[0]},${col[1]})">
+ ${it.cover?`<img loading="lazy" src="${esc(it.cover)}" alt="${esc(it.title)} cover" onerror="this.remove()">`:""}
+ <div class="fallback"><span style="font-size:9px;letter-spacing:.14em;font-weight:800;opacity:.9">${esc(MEGA_SRC_LABEL[it.source]||it.source)}</span><span class="ct">${esc(it.title)}</span>${it.author?`<span style="font-size:11px;opacity:.9">${esc(it.author)}</span>`:""}</div></div>
+ <div class="bookMeta"><b>${esc(it.title)}</b><small>${esc(it.author||"")}${it.year?(" • "+it.year):""}${it.rating?(" • ★ "+it.rating):""}</small>
+ <div class="cardBtns">${btns}</div></div></div>`;
+}
+function renderMega(){const g=$("#megaGrid");if(g)g.innerHTML=megaState.items.length?megaState.items.map(megaCard).join(""):'<div class="empty"><div class="big">🔎</div>Upar naam likhkar Mega Khoj दबाएँ — chaaron legal sources ek saath khangale jayenge।</div>'}
+async function fetchAazItems(q){
+ try{const txt=await fetchTextAny("https://audioaz.com/en/search?q="+encodeURIComponent(q));if(!txt)return[];
+  const doc=new DOMParser().parseFromString(txt,"text/html");const seen=new Set();const items=[];
+  doc.querySelectorAll('a[href*="/en/audiobook/"]').forEach(a=>{
+   const m=(a.getAttribute("href")||"").match(/\/audiobook\/([a-z0-9-]+)/);if(!m||seen.has(m[1]))return;seen.add(m[1]);
+   const card=a.closest("li")||a.parentElement;const img=a.querySelector("img")||(card?card.querySelector("img"):null);
+   const ctxt=card?card.textContent.replace(/\s+/g," ").trim():"";const am=ctxt.match(/\bby\s+([A-Z][A-Za-z .'\-]{2,42})/);
+   items.push({source:"aaz",slug:m[1],title:(((img&&img.alt)||a.textContent||m[1]).replace(/\s+/g," ").trim().slice(0,85)),author:am?am[1].trim():"",cover:img?(img.getAttribute("src")||""):"",srcUrl:"https://audioaz.com/en/audiobook/"+m[1]});
+  });return items.slice(0,12);}catch(e){return[]}
+}
+async function fetchWelib(q){
+ try{const txt=await fetchTextAny("https://welib.gl/search?q="+encodeURIComponent(q));if(!txt)return[];
+  const doc=new DOMParser().parseFromString(txt,"text/html");const seen=new Set();const items=[];
+  doc.querySelectorAll('a[href*="/md5/"]').forEach(a=>{
+   const m=(a.getAttribute("href")||"").match(/\/md5\/([0-9a-f]{32})/i);if(!m||seen.has(m[1]))return;seen.add(m[1]);
+   let node=a,author="",cover="",rating="";
+   for(let d=0;d<5&&node;d++){node=node.parentElement;if(!node)break;
+    if(!author){const au=node.querySelector&&node.querySelector('a[href*="/search?q="]');if(au)author=au.textContent.replace(/\s+/g," ").trim().slice(0,60)}
+    if(!cover){const im=node.querySelector&&node.querySelector("img");if(im)cover=im.getAttribute("src")||""}
+    if(!rating){const mm=(node.textContent||"").match(/★[^\n]{0,24}/);if(mm)rating=mm[0].trim()}}
+   const title=((a.querySelector("h2,h3")?.textContent)||a.textContent||"").replace(/\s+/g," ").trim().slice(0,90);
+   if(title.length<2)return;
+   items.push({source:"welib",md5:m[1],title,author,cover,rating:rating||"",desc:"",srcUrl:"https://welib.gl/md5/"+m[1]});
+  });return items.slice(0,12);}catch(e){return[]}
+}
+async function megaSearch(preset,skipWelib){
+ const q=(typeof preset==="string"?preset:(($("#megaQ")||{}).value||"")).trim();
+ if(typeof preset==="string"&&$("#megaQ"))$("#megaQ").value=preset;
+ if(!q)return toast("पहले kitab/author ka naam likhein 🔎");
+ megaStatus("⏳ \""+esc(q)+"\" — Open Library + Google Books + Archive + AudioAZ + WeLib discovery khoj rahe hain…");
+ const jobs=[
+  (async()=>{const r=await fetchTimeout("https://openlibrary.org/search.json?q="+encodeURIComponent(q)+"&fields=title,author_name,first_publish_year,cover_i,key,subject&limit=16",20000);const j=await r.json();return (j.docs||[]).map(d=>({source:"ol",title:d.title,author:(d.author_name||[]).join(", "),year:d.first_publish_year||"",pages:d.number_of_pages_median||0,cover:d.cover_i?("https://covers.openlibrary.org/b/id/"+d.cover_i+"-M.jpg"):"",desc:"",srcUrl:"https://openlibrary.org"+d.key,ol:d}))})(),
+  (async()=>{const r=await fetchTimeout("https://www.googleapis.com/books/v1/volumes?q="+encodeURIComponent(q)+"&maxResults=18&printType=books",20000);const j=await r.json();return ((j.items||[]).map(v=>{const vi=v.volumeInfo||{};return{source:"gb",title:vi.title||"",author:(vi.authors||[]).join(", "),year:(vi.publishedDate||"").slice(0,4),pages:vi.pageCount||0,cover:vi.imageLinks?(vi.imageLinks.thumbnail||"").replace(/^http:/,"https:"):"",desc:stripTags(vi.description||"").slice(0,600),srcUrl:vi.infoLink||""}}).filter(x=>x.title))})(),
+  (async()=>{const pr=new URLSearchParams({q:q+" AND mediatype:(texts OR audio)",output:"json",rows:"14"});pr.append("fl[]","identifier");pr.append("fl[]","title");pr.append("fl[]","creator");pr.append("fl[]","year");pr.append("fl[]","mediatype");pr.append("sort[]","downloads desc");const r=await fetchTimeout("https://archive.org/advancedsearch.php?"+pr.toString(),20000);const j=await r.json();return ((j.response&&j.response.docs)||[]).map(d=>({source:"ia",iaId:d.identifier,mediatype:d.mediatype||"",title:d.title||d.identifier,author:d.creator||"",year:d.year||"",cover:"https://archive.org/services/img/"+d.identifier,desc:"",srcUrl:"https://archive.org/details/"+d.identifier}))})(),
+  fetchAazItems(q),
+  skipWelib?Promise.resolve([]):fetchWelib(q),
+ ];
+ const res=await Promise.allSettled(jobs);let all=[];
+ res.forEach(r=>{if(r.status==="fulfilled"&&Array.isArray(r.value))all.push(...r.value)});
+ const seen=new Map(),ded=[];
+ for(const it of all){const k=megaNorm(it.title)+"|"+megaNorm(it.author).split(" ")[0];if(seen.has(k)){const ex=seen.get(k);if(!ex.cover&&it.cover)ex.cover=it.cover;if(!ex.desc&&it.desc)ex.desc=it.desc;continue}seen.set(k,it);ded.push(it)}
+ megaState.items=ded;renderMega();
+ const present=[...new Set(ded.map(x=>MEGA_SRC_LABEL[x.source]||x.source))].join(" • ");
+ megaStatus(ded.length?("✅ "+ded.length+" results mile ("+present+")। 📖/▶ se legal copy yahin khulegi।"):"Koi result nahi mila — doosra spelling/naam try karein।");
+}
+async function megaWelib(){
+ const q=(($("#megaQ")||{}).value||"").trim();if(!q)return toast("पहले naam likhein 🔎");
+ megaStatus("⏳ WeLib (welib.gl) par discovery khoj rahe hain…");
+ const items=await fetchWelib(q);megaState.items=items;renderMega();
+ megaStatus(items.length?("✅ WeLib discovery: "+items.length+" titles mile — ↗ se WeLib khulega, 🔎 Legal Copy se yahin legal source milega।"):"WeLib direct nahi khula (bot protection) — upar ↗ WeLib button se seedha wahan khojein, phir title wapas yahan Mega Search karein।");
+}
+function megaLegal(i){const it=megaState.items[i];if(it)megaSearch(it.title+" "+(it.author||""),true)}
+function importMegaItem(it,chapters){
+ if(it.source==="ol")return importLiveItem(it.ol,chapters);
+ const key="mega:"+it.source+":"+(it.iaId||it.md5||it.slug||megaNorm(it.title));
+ const ex=S.myBooks.find(b=>b.sourceKey===key);if(ex)return ex;
+ const mb={id:"mg"+Date.now()+Math.floor(Math.random()*999),title:it.title,author:it.author||"अज्ञात",genre:MEGA_SRC_LABEL[it.source]||"Book",lang:"en",pages:it.pages||200,rating:0,series:"🔎 Mega Sources",desc:(it.desc||"").slice(0,170),icon:"📚",colors:MEGA_SRC_COLOR[it.source]||["#44403C","#78716C"],freeFull:false,kind:MEGA_SRC_LABEL[it.source]||"Book",sourceKey:key,src:it.srcUrl||"",chapters};
+ S.myBooks.unshift(mb);save(true);return mb;
+}
+async function openMegaSummary(i,listen){
+ const it=megaState.items[i];if(!it)return;
+ if(it.source==="aaz"){const b=await fetchAazBook(it.slug);if(b)playAazTracks(b);else toast("AudioAZ chapters nahi mile — ↗ AudioAZ par sunein");return}
+ if(it.source==="welib"){megaLegal(i);return}
+ let desc=it.desc||"";
+ try{
+  if(it.source==="ol"){const r=await fetchTimeout("https://openlibrary.org"+it.ol.key+".json",15000);const j=await r.json();const d=j.description;desc=(typeof d==="string"?d:(d&&d.value)||"")||desc}
+  if(it.source==="ia"){const r=await fetchTimeout("https://archive.org/metadata/"+it.iaId,15000);const j=await r.json();const d=j.metadata&&j.metadata.description;desc=(Array.isArray(d)?d.join(" "):(d||""))||desc}
+ }catch(e){}
+ desc=stripTags(desc).slice(0,2500);
+ const paras=[desc||(it.title+" — "+(it.author||"")+(it.year?(" ("+it.year+")"):"")+"। विषय: "+((((it.ol&&it.ol.subject)||[]).slice(0,8).join(", "))||(MEGA_SRC_LABEL[it.source]||"source"))+"। यह सारांश "+(MEGA_SRC_LABEL[it.source]||"source")+" की जानकारी पर आधारित है — पूरी किताब / legal copy source link से मिलेगी।"),
+  "पूरी किताब / legal copy: "+(it.srcUrl||"")];
+ const bk=importMegaItem(it,[[it.title+" — Summary / सारांश",paras]]);
+ if(it.source==="ia"&&it.mediatype==="audio"){const ab=await fetchArchiveBook(it.iaId);if(ab){bk.aazChapters=ab.chapters;save(true)}}
+ openBook(bk.id);if(listen)setTimeout(()=>toggleTTS(true),450);
+}
+async function playMegaIa(i){
+ const it=megaState.items[i];if(!it||!it.iaId)return;
+ toast("🎧 "+it.title+" ke chapters ला रहे हैं…");
+ const b=await fetchArchiveBook(it.iaId);
+ if(b&&b.chapters.length){playAazTracks({...b,title:it.title})}else toast("Is item me playable audio files nahi mili — ↗ Archive page dekhein");
+}
+async function playMegaAaz(i){const it=megaState.items[i];if(!it)return;const b=await fetchAazBook(it.slug);if(b)playAazTracks(b);else toast("AudioAZ chapters nahi mile — ↗ AudioAZ par sunein")}
+async function saveMegaAaz(i){const it=megaState.items[i];if(it)saveAazItem(it)}
+function saveMega(i,list){
+ const it=megaState.items[i];if(!it)return;
+ const note=it.source==="welib"?"यह title WeLib discovery se mila hai। Legal copy ke liye iski row par 🔎 Mega Search karein — Open Library/Google Books/Archive/AudioAZ par aksar free milti hai।":("Source: "+(MEGA_SRC_LABEL[it.source]||"")+" — "+(it.srcUrl||""));
+ const bk=importMegaItem(it,[[it.title+" — सारांश / Summary",[(it.desc||(it.title+" — "+(it.author||""))).slice(0,800),note]]]);
+ if(list&&!inList(list,bk.id))S.lists[list].push(bk.id);
+ save();toast(list==="wishlist"?"❤️ Wishlist me save (summary ke saath)":"📖 To-Read (Pending) me save");
 }
 
 /* ---------- init ---------- */
