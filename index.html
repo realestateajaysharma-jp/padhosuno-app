@@ -20,7 +20,7 @@
   <div class="topactions">
     <button class="iconbtn" id="langBtn" title="हिंदी / English UI">हिं</button>
     <button class="iconbtn" id="themeBtn" title="Dark / Light">🌙</button>
-    <button class="pillbtn" id="minimalBtn" aria-pressed="false" onclick="toggleMinimal()" title="Minimal / Focus mode — clutter gayab, bas padho-suno">◐ Minimal</button>
+    <button class="pillbtn" id="minimalBtn" aria-pressed="true" onclick="toggleMinimal()" title="Compact (default) / Full view toggle">◐ Compact</button>
     <button class="pillbtn accent" onclick="document.getElementById('fileInput').click()">＋ Upload PDF/Book</button>
     <button class="pillbtn" onclick="openModal('syncModal')">☁️ Free Sync</button>
   </div>
@@ -60,6 +60,7 @@
     <div class="heroCard" id="dailyCard"></div>
   </div>
 
+  <div class="panel todayBar" id="todayBar"></div>
   <div class="quickRow clutter" id="quickActions"></div>
 
   <h2 class="secTitle">▶️ Continue — जहाँ छोड़ा था <button class="linkbtn" onclick="go('library')">सभी देखें →</button></h2>
@@ -82,8 +83,8 @@
   <h2 class="secTitle clutter">📖 Series-wise Shelves — सीरीज़ अनुसार</h2>
   <div id="seriesShelves" class="clutter"></div>
 
-  <h2 class="secTitle">🎯 आज का Habit लक्ष्य <button class="linkbtn" onclick="go('habit')">Habit Dashboard →</button></h2>
-  <div class="panel habitQuick" id="homeHabit"></div>
+  <h2 class="secTitle clutter">🎯 आज का Habit लक्ष्य <button class="linkbtn" onclick="go('habit')">Habit Dashboard →</button></h2>
+  <div class="panel habitQuick clutter" id="homeHabit"></div>
 </section>
 
 <!-- ============ BOOKS ============ -->

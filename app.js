@@ -7,7 +7,7 @@ let toastT;function toast(m){const t=$("#toast");t.textContent=m;t.classList.add
 
 /* ---------- state ---------- */
 let S;
-const DEF={progress:{},lists:{wishlist:[],toread:[],tolisten:[],done:[]},highlights:[],myBooks:[],customPods:[],queue:[],bookmarks:{},podProg:{},epDone:{},extraEps:{},realPods:null,realPodsTs:0,aazSaved:[],downloads:{},lastReadId:null,lastTrack:null,yt:[],ig:[],habit:{log:{},goal:30,checks:{}},settings:{theme:"dark",minimal:false,accent:"#C2410C",rt:"paper",fs:19,lh:17,w:76,font:"serif",mode:"scroll",bright:100},finishedCount:0,secToday:0};
+const DEF={progress:{},lists:{wishlist:[],toread:[],tolisten:[],done:[]},highlights:[],myBooks:[],customPods:[],queue:[],bookmarks:{},podProg:{},epDone:{},extraEps:{},realPods:null,realPodsTs:0,aazSaved:[],downloads:{},lastReadId:null,lastTrack:null,yt:[],ig:[],habit:{log:{},goal:30,checks:{}},settings:{theme:"dark",minimal:true,accent:"#C2410C",rt:"paper",fs:19,lh:17,w:76,font:"serif",mode:"scroll",bright:100},finishedCount:0,secToday:0};
 function load(){try{S={...structuredClone(DEF),...JSON.parse(localStorage.getItem("padhosuno_v2")||"{}")};S.lists={...structuredClone(DEF.lists),...(S.lists||{})};S.habit={...structuredClone(DEF.habit),...(S.habit||{})};S.settings={...DEF.settings,...(S.settings||{})}}catch(e){S=structuredClone(DEF)}}
 function save(silent){try{localStorage.setItem("padhosuno_v2",JSON.stringify(S));if(!silent){const el=$("#syncStatus");if(el)el.textContent="✓ Saved "+new Date().toLocaleTimeString()+" — this device (auto-sync local). Use Sync Code for other devices."}}catch(e){toast("⚠️ Storage full — थोड़ी बड़ी uploaded किताबें कम करें या Backup download करें")}}
 load();
@@ -48,7 +48,7 @@ function bookCard(b){const p=prog(b.id);const wished=inList("wishlist",b.id),tr=
  ${statusSelect(b.id)}
  <div class="cardBtns"><button class="miniBtn play" onclick="openBook('${b.id}')">▶ पढ़ें</button>
  <button class="miniBtn" onclick="openBook('${b.id}',true)">🎧 सुनें</button>
- <button class="miniBtn ${wished?"on":""}" onclick="toggleList('wishlist','${b.id}')">❤️</button>
+ <button class="miniBtn keepMini ${wished?"on":""}" onclick="toggleList('wishlist','${b.id}')">❤️</button>
  <button class="miniBtn ${tr?"on":""}" onclick="toggleList('toread','${b.id}')">📖 TBR</button>
  ${b.src?`<a class="miniBtn" style="text-decoration:none" href="${b.src}" target="_blank" rel="noopener">⬇ Free</a>`:""}</div></div></div>`}
 function podCard(p){const isCustom=p.custom;const doneN=p.episodes.filter(e=>S.epDone&&S.epDone[e.id]).length;const donePct=p.episodes.length?Math.round(doneN/p.episodes.length*100):0;
@@ -56,8 +56,8 @@ function podCard(p){const isCustom=p.custom;const doneN=p.episodes.filter(e=>S.e
  <span class="cicon" style="font-size:44px">${p.icon}</span><span class="genre">${esc(p.cat)} • PODCAST</span><span class="ct" style="font-size:16px">${esc(p.title.split("—")[0])}</span><span class="ca">${esc(p.host)}</span></div>
  <div class="bookMeta"><small>${esc(stripTags(p.desc))}</small><div class="progWrap"><i style="width:${donePct}%"></i></div><small class="muted">${doneN}/${p.episodes.length} episodes ✅ Completed</small><div class="cardBtns">
  <button class="miniBtn play" onclick="playShow('${p.id}')">▶ Play</button>
- <button class="miniBtn" onclick="toggleEps('${p.id}')">Episodes ▾</button>
- <button class="miniBtn ${inList("tolisten",p.id)?"on":""}" onclick="toggleList('tolisten','${p.id}')">🎧 TBL</button></div>
+ <button class="miniBtn epToggleBtn" onclick="toggleEps('${p.id}')">Episodes ▾</button>
+ <button class="miniBtn keepMini ${inList("tolisten",p.id)?"on":""}" onclick="toggleList('tolisten','${p.id}')">🎧 TBL</button></div>
  <div id="eps-${p.id}" class="hidden" style="margin-top:6px">${p.episodes.map(e=>`<div class="epRow"><button class="playEp" onclick='playEpisode(${JSON.stringify(e)},${JSON.stringify({title:p.title,icon:p.icon,colors:p.colors,id:p.id})})'>▶</button><div style="flex:1"><b style="font-size:12px">${esc(e.title)}</b><br><small class="muted">${e.dur||""} • ${(S.epDone&&S.epDone[e.id])?"✅ Completed":"⏳ Pending"}</small></div><button class="miniBtn epDoneBtn" onclick="toggleEpDone('${e.id}')">${(S.epDone&&S.epDone[e.id])?"✅ Done":"⏳ Pending"}</button><button class="miniBtn" title="Background download — offline" onclick="cachePodEp('${p.id}','${e.id}')">⬇</button><button class="miniBtn" onclick='queueEp(${JSON.stringify(e)},${JSON.stringify({title:p.title,icon:p.icon,colors:p.colors,id:p.id})})'>＋</button></div>`).join("")}</div>
  </div></div>`}
 function toggleEps(id){$("#eps-"+CSS.escape(id))?.classList.toggle("hidden")}
@@ -93,7 +93,7 @@ function renderHomeHabit(){
  <div><b>🔥 ${streakNow()} दिन की Streak!</b><br><span class="muted">आज कुल ${today} मिनट — goal ${goal} मिनट। किताब पढ़ो या podcast सुनो, दोनों चलते हैं।</span>
  <div class="rowbtns"><button class="miniBtn" onclick="addMinutes(10)">＋10 min पढ़ा 📖</button><button class="miniBtn" onclick="addMinutes(25)">＋25 min Focus ⏱️</button><button class="miniBtn" onclick="go('habit')">Dashboard →</button></div></div>`;
 }
-function addMinutes(m){S.habit.log[todayKey()]=(S.habit.log[todayKey()]||0)+m;save();renderHomeHabit();renderHabit();toast("🔥 +"+m+" min! आज कुल "+S.habit.log[todayKey()]+" min — streak जारी!")}
+function addMinutes(m){S.habit.log[todayKey()]=(S.habit.log[todayKey()]||0)+m;save();renderHomeHabit();renderHabit();renderTodayBar();toast("🔥 +"+m+" min! आज कुल "+S.habit.log[todayKey()]+" min — streak जारी!")}
 
 /* ---------- books catalogue ---------- */
 function renderBookFilters(){const gs=["सभी",...new Set(BOOKS.map(b=>b.genre))];$("#bookFilters").innerHTML=gs.map(g=>`<button class="${bookFilter===g?"on":""}" onclick="bookFilter='${g}';renderBookFilters();renderBooks()">${esc(g)}</button>`).join("")}
@@ -639,7 +639,7 @@ function liveCard(it,i){
  <div class="bookMeta"><b>${esc(it.title)}</b><small>${esc(authors)}${it.first_publish_year?(" • "+it.first_publish_year):""}${it.number_of_pages_median?(" • ~"+it.number_of_pages_median+" pages"):""}</small>
  ${subs?`<br><small class="muted">${esc(subs)}</small>`:""}
  ${iaUrl?'<br><small class="muted">🎧 Audiobook/Archive उपलब्ध</small>':""}
- <div class="cardBtns"><button class="miniBtn play" onclick="openLiveSummary(${i},false)">📖 Summary</button><button class="miniBtn" onclick="openLiveSummary(${i},true)">🎧 सुनें</button><button class="miniBtn" onclick="saveLiveToList(${i},'wishlist')">❤️</button><button class="miniBtn" onclick="saveLiveToList(${i},'toread')">📖 TBR</button><a class="miniBtn" style="text-decoration:none" href="https://openlibrary.org${it.key}" target="_blank" rel="noopener">↗ OL</a>${iaUrl?`<a class="miniBtn" style="text-decoration:none" href="${iaUrl}" target="_blank" rel="noopener">🎧 Archive</a>`:""}</div></div></div>`;
+ <div class="cardBtns"><button class="miniBtn play" onclick="openLiveSummary(${i},false)">📖 Summary</button><button class="miniBtn" onclick="openLiveSummary(${i},true)">🎧 सुनें</button><button class="miniBtn keepMini" onclick="saveLiveToList(${i},'wishlist')">❤️</button><button class="miniBtn" onclick="saveLiveToList(${i},'toread')">📖 TBR</button><a class="miniBtn" style="text-decoration:none" href="https://openlibrary.org${it.key}" target="_blank" rel="noopener">↗ OL</a>${iaUrl?`<a class="miniBtn" style="text-decoration:none" href="${iaUrl}" target="_blank" rel="noopener">🎧 Archive</a>`:""}</div></div></div>`;
 }
 function renderLive(){
  renderLiveCats();
@@ -789,7 +789,7 @@ function aazCard(it,i){
  ${it.cover?`<img loading="lazy" src="${esc(it.cover)}" alt="${esc(it.title)} cover" onerror="this.remove()">`:""}
  <div class="fallback"><span style="font-size:9px;letter-spacing:.15em;font-weight:800;opacity:.85">AUDIOAZ • AUDIOBOOK</span><span class="ct">${esc(it.title)}</span>${it.author?`<span style="font-size:11px;opacity:.9">${esc(it.author)}</span>`:""}</div></div>
  <div class="bookMeta"><b>${esc(it.title)}</b>${it.author?`<small>${esc(it.author)}</small>`:""}<small class="muted"> • 🎧 AudioAZ (LibriVox)</small>
- <div class="cardBtns"><button class="miniBtn play" onclick="playAazIdx(${i})">▶ Play Book</button><button class="miniBtn" onclick="saveAazIdx(${i})">❤️ Save</button><a class="miniBtn" style="text-decoration:none" href="https://audioaz.com/en/audiobook/${it.slug}" target="_blank" rel="noopener">↗ AudioAZ</a></div></div></div>`;
+ <div class="cardBtns"><button class="miniBtn play" onclick="playAazIdx(${i})">▶ Play Book</button><button class="miniBtn keepMini" onclick="saveAazIdx(${i})">❤️ Save</button><a class="miniBtn" style="text-decoration:none" href="https://audioaz.com/en/audiobook/${it.slug}" target="_blank" rel="noopener">↗ AudioAZ</a></div></div></div>`;
 }
 function renderAaz(){const g=$("#aazGrid");if(g)g.innerHTML=aazState.items.length?aazState.items.map(aazCard).join(""):'<div class="empty"><div class="big">🎧</div>Search karke audiobooks laayein — jaise "dracula", "sherlock holmes", "alice".</div>'}
 async function aazLoadFeatured(){
@@ -918,10 +918,10 @@ function megaNorm(s){return String(s||"").toLowerCase().replace(/[^a-z0-9\u0900-
 function megaCard(it,i){
  const col=MEGA_SRC_COLOR[it.source]||["#44403C","#78716C"];
  let btns="";
- if(it.source==="aaz")btns=`<button class="miniBtn play" onclick="playMegaAaz(${i})">▶ Play</button><button class="miniBtn" onclick="saveMegaAaz(${i})">❤️ Save</button>`;
- else if(it.source==="welib")btns=`<a class="miniBtn play" style="text-decoration:none" href="https://welib.gl/md5/${it.md5}" target="_blank" rel="noopener">↗ WeLib</a><button class="miniBtn" onclick="megaLegal(${i})">🔎 Legal Copy</button><button class="miniBtn" onclick="saveMega(${i},'wishlist')">❤️ Save</button>`;
- else if(it.source==="ia"&&it.mediatype==="audio")btns=`<button class="miniBtn play" onclick="playMegaIa(${i})">▶ Listen</button><button class="miniBtn" onclick="openMegaSummary(${i},false)">📖 Summary</button><button class="miniBtn" onclick="saveMega(${i},'wishlist')">❤️</button>`;
- else btns=`<button class="miniBtn play" onclick="openMegaSummary(${i},false)">📖 Summary</button><button class="miniBtn" onclick="openMegaSummary(${i},true)">🎧 सुनें</button><button class="miniBtn" onclick="saveMega(${i},'wishlist')">❤️</button><button class="miniBtn" onclick="saveMega(${i},'toread')">📖 TBR</button>`;
+ if(it.source==="aaz")btns=`<button class="miniBtn play" onclick="playMegaAaz(${i})">▶ Play</button><button class="miniBtn keepMini" onclick="saveMegaAaz(${i})">❤️ Save</button>`;
+ else if(it.source==="welib")btns=`<a class="miniBtn play" style="text-decoration:none" href="https://welib.gl/md5/${it.md5}" target="_blank" rel="noopener">↗ WeLib</a><button class="miniBtn" onclick="megaLegal(${i})">🔎 Legal Copy</button><button class="miniBtn keepMini" onclick="saveMega(${i},'wishlist')">❤️ Save</button>`;
+ else if(it.source==="ia"&&it.mediatype==="audio")btns=`<button class="miniBtn play" onclick="playMegaIa(${i})">▶ Listen</button><button class="miniBtn" onclick="openMegaSummary(${i},false)">📖 Summary</button><button class="miniBtn keepMini" onclick="saveMega(${i},'wishlist')">❤️</button>`;
+ else btns=`<button class="miniBtn play" onclick="openMegaSummary(${i},false)">📖 Summary</button><button class="miniBtn" onclick="openMegaSummary(${i},true)">🎧 सुनें</button><button class="miniBtn keepMini" onclick="saveMega(${i},'wishlist')">❤️</button><button class="miniBtn keepMini" onclick="saveMega(${i},'toread')">📖 TBR</button>`;
  if(it.srcUrl&&it.source!=="welib")btns+=`<a class="miniBtn" style="text-decoration:none" href="${esc(it.srcUrl)}" target="_blank" rel="noopener">↗ Source</a>`;
  return `<div class="bookCard" style="width:auto"><div class="liveCover" style="background:linear-gradient(150deg,${col[0]},${col[1]})">
  ${it.cover?`<img loading="lazy" src="${esc(it.cover)}" alt="${esc(it.title)} cover" onerror="this.remove()">`:""}
@@ -1022,6 +1022,18 @@ function saveMega(i,list){
  save();toast(list==="wishlist"?"❤️ Wishlist me save (summary ke saath)":"📖 To-Read (Pending) me save");
 }
 
+function renderTodayBar(){
+ const el=$("#todayBar");if(!el)return;
+ const today=S.habit.log[todayKey()]||0,goal=S.habit.goal||30,pct=Math.min(100,Math.round(today/goal*100));
+ const inProg=Object.entries(S.progress||{}).filter(([k,pp])=>pp.pct>0&&!pp.finished&&getBook(k)).map(([k])=>getBook(k)).sort((a,b)=>(a.pages||9999)-(b.pages||9999))[0];
+ const pend=(S.lists.toread||[]).map(getBook).filter(Boolean).sort((a,b)=>(a.pages||9999)-(b.pages||9999))[0];
+ const cand=inProg||pend||BOOKS.filter(b=>b.freeFull).slice().sort((a,b)=>a.pages-b.pages)[0];
+ el.innerHTML=`<span class="todayItem">🔥 <b>${streakNow()}</b> दिन streak</span>
+ <span class="todayItem growItem"><span class="progWrap"><i style="width:${pct}%"></i></span><small class="muted">${today}/${goal} min aaj</small></span>
+ <button class="miniBtn" onclick="addMinutes(10)">📖 +10 पढ़ा</button>
+ <button class="miniBtn" onclick="addMinutes(10)">🎧 +10 सुना</button>
+ ${cand?`<button class="miniBtn play" onclick="openBook('${cand.id}')">🏁 आज ख़त्म करो: ${esc(cand.title.split("—")[0].trim().slice(0,26))} ▶</button>`:""}`;
+}
 /* ---------- ◐ Minimal focus mode + one-click ---------- */
 function renderOneClick(){
  const lb=$("#oneListenBtn"),rb=$("#oneReadBtn");if(!lb||!rb)return;
@@ -1041,13 +1053,13 @@ function toggleMinimal(force,silent){
  const on=(typeof force==="boolean")?force:!document.body.classList.contains("minimal");
  document.body.classList.toggle("minimal",on);
  S.settings=S.settings||{};S.settings.minimal=on;save(true);
- const b=$("#minimalBtn");if(b){b.setAttribute("aria-pressed",on?"true":"false");b.textContent=on?"◐ Minimal ON":"◐ Minimal"}
- if(!silent)toast(on?"✨ Minimal ON — bas padho-suno, baaki clutter gayab":"Minimal OFF — poora dashboard wapas");
+ const b=$("#minimalBtn");if(b){b.setAttribute("aria-pressed",on?"true":"false");b.textContent=on?"◐ Compact":"◐ Full"}
+ if(!silent)toast(on?"✨ Compact ON — saaf default interface, bas padho-suno":"Full view ON — saare panels aur buttons wapas");
 }
 function applyMinimal(){if(S.settings&&S.settings.minimal)toggleMinimal(true,true)}
 
 /* ---------- init ---------- */
-function refreshAll(){renderHome();renderBooks();renderBest();renderPodFilters();renderPods();renderLib();renderHighlights();renderHabit();renderWatch();renderDownloads();renderOneClick()}
+function refreshAll(){renderHome();renderBooks();renderBest();renderPodFilters();renderPods();renderLib();renderHighlights();renderHabit();renderWatch();renderDownloads();renderOneClick();renderTodayBar()}
 function init(){
  document.documentElement.style.setProperty("--accent",S.settings.accent||"#C2410C");
  document.documentElement.dataset.theme=S.settings.theme||"light";$("#themeBtn").textContent=S.settings.theme==="dark"?"☀️":"🌙";
@@ -1057,7 +1069,7 @@ function init(){
  $("#featureList").innerHTML=FEATURES100.map((f,i)=>`<div><b>${i+1}.</b> ${esc(f)}</div>`).join("")+`<div style="background:#FEF3C7;border-color:#FCD34D">➕ <b>और हर हफ़्ते:</b> नई किताबें/podcasts Catalogue में जुड़ते रहते हैं — कभी मत रुकिए!</div>`;
  drawQuote();
  $("#reader").dataset.rt=S.settings.rt||"paper";
- applyMinimal();renderOneClick();if(!S.realPodsTs||Date.now()-S.realPodsTs>6*3600*1000)setTimeout(()=>pullRealPodcasts(false),900);
+ applyMinimal();renderOneClick();renderTodayBar();if(!S.realPodsTs||Date.now()-S.realPodsTs>6*3600*1000)setTimeout(()=>pullRealPodcasts(false),900);
  toast("📚 स्वागत है PadhoSuno में! हिंदी किताब चुनकर ▶ पढ़ें, या PDF upload करें");
 }
 init();

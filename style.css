@@ -254,7 +254,16 @@ footer{text-align:center;padding:28px 20px 12px;font-size:13px;max-width:920px;m
 body.minimal .clutter{display:none!important}
 body.minimal .pageHead p,body.minimal .freeBadge,body.minimal .heroStats,body.minimal footer,body.minimal .filterBar,body.minimal .heroBtns{display:none!important}
 body.minimal #mainNav button span{display:none}
-body.minimal .starBar,body.minimal .statusSel,body.minimal .cardBtns .miniBtn:not(.play),body.minimal .bookMeta small{display:none!important}
+body.minimal .starBar,body.minimal .statusSel,body.minimal .cardBtns .miniBtn:not(.play):not(.keepMini):not(.epToggleBtn),body.minimal .bookMeta small{display:none!important}
+body.minimal .grid{grid-template-columns:repeat(auto-fill,minmax(152px,1fr));gap:16px}
+body.minimal .shelf .bookCard{width:152px}
+body.minimal .panel{padding:18px}
+body.minimal .hero{padding:26px 28px}
+body.minimal .cover .ct{font-size:16px}
+.todayBar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:13px 18px;margin:16px 0 4px}
+.todayBar .growItem{flex:1;min-width:150px;display:flex;align-items:center;gap:10px}
+.todayBar .growItem .progWrap{flex:1;margin:0}
+.todayBar .todayItem{font-size:13.5px;white-space:nowrap}
 body.minimal .panel p.muted.small,body.minimal .panel .small{display:none!important}
 body.minimal .hero{padding:30px}
 body.minimal .secTitle{margin-top:26px}
