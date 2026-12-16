@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PadhoSuno — किताबें • पॉडकास्ट • ऑडियोबुक | Free Hindi-English Library</title>
+<meta name="description" content="Free books, PDF reader, podcasts, audiobooks, highlights, habits — one app. Hindi + English. No subscription.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📚</text></svg>">
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#C2410C"><meta name="mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Noto+Serif+Devanagari:wght@500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+</head>
+<body>
+<header id="topbar">
+  <div class="brand" onclick="go('home')"><span class="logo">पुस्तक<span>सुनो</span></span><small id="tagline">Padho • Suno • Seekho — 100% FREE</small></div>
+  <div class="topsearch"><input id="globalSearch" placeholder="🔍 खोजें — Premchand, Kabir, podcast, पैसे…"></div>
+  <div class="topactions">
+    <button class="iconbtn" id="langBtn" title="हिंदी / English UI">हिं</button>
+    <button class="iconbtn" id="themeBtn" title="Dark / Light">🌙</button>
+    <button class="pillbtn accent" onclick="document.getElementById('fileInput').click()">＋ Upload PDF/Book</button>
+    <button class="pillbtn" onclick="openModal('syncModal')">☁️ Free Sync</button>
+  </div>
+</header>
+
+<nav id="mainNav">
+  <button data-nav="home" class="active" onclick="go('home')">🏠 Home <span>होम</span></button>
+  <button data-nav="books" onclick="go('books')">📚 Books <span>किताबें</span></button>
+  <button data-nav="listen" onclick="go('listen')">🎧 Podcasts <span>सुनो</span></button>
+  <button data-nav="live" onclick="go('live')">🌐 Live 1000+ <span>लाइव लाइब्रेरी</span></button>
+  <button data-nav="watch" onclick="go('watch')">🎬 Watch <span>YouTube • Reels</span></button>
+  <button data-nav="library" onclick="go('library')">🗂️ My Library <span>मेरी लाइब्रेरी</span></button>
+  <button data-nav="highlights" onclick="go('highlights')">⭐ Highlights <span>उद्धरण</span></button>
+  <button data-nav="habit" onclick="go('habit')">🔥 Habit <span>आदत</span></button>
+</nav>
+<input type="file" id="fileInput" accept=".pdf,.txt,.md,.epub,.html,.htm" hidden>
+
+<main>
+<!-- ============ HOME ============ -->
+<section class="view active" id="view-home">
+  <div class="hero">
+    <div class="heroTxt">
+      <span class="freeBadge">✦ No Subscription • No Login • Public-Domain & Open Books • Works on Phone + Desktop</span>
+      <h1><span id="greet">नमस्ते!</span><br>आज क्या <em>पढ़ेंगे</em>,<br>क्या <em>सुनेंगे</em>?</h1>
+      <p class="heroSub">हिंदी + English किताबें, PDF, पॉडकास्ट और ऑडियोबुक — एक ही जगह। Upload करो, flip करके पढ़ो, सुनो, highlight करो, quote बनाकर share करो।</p>
+      <div class="heroBtns">
+        <button class="bigbtn" onclick="go('books')">📚 किताबें देखें</button>
+        <button class="bigbtn ghost" onclick="go('listen')">🎧 Podcast सुनें</button>
+        <button class="bigbtn ghost" onclick="document.getElementById('fileInput').click()">⬆️ PDF Upload करें</button>
+      </div>
+      <div class="heroStats" id="heroStats"></div>
+    </div>
+    <div class="heroCard" id="dailyCard"></div>
+  </div>
+
+  <div class="quickRow" id="quickActions"></div>
+
+  <h2 class="secTitle">▶️ Continue — जहाँ छोड़ा था <button class="linkbtn" onclick="go('library')">सभी देखें →</button></h2>
+  <div class="shelf" id="continueShelf"></div>
+
+  <h2 class="secTitle">🔥 Trending Books — ट्रेंडिंग किताबें <button class="linkbtn" onclick="go('books')">Catalogue →</button></h2>
+  <div class="shelf" id="trendingBooks"></div>
+
+  <h2 class="secTitle">💰 Best Books Suggestions — Paisa & Business <button class="linkbtn" onclick="go('books')">सभी देखें →</button></h2>
+  <div class="shelf" id="homeBestBooks"></div>
+
+  <div class="duoGrid">
+    <div class="panel" id="dohaPanel"></div>
+    <div class="panel" id="wordPanel"></div>
+  </div>
+
+  <h2 class="secTitle">🎙️ Trending Podcasts — पॉडकास्ट <button class="linkbtn" onclick="go('listen')">सभी सुनें →</button></h2>
+  <div class="shelf" id="trendingPods"></div>
+
+  <h2 class="secTitle">📖 Series-wise Shelves — सीरीज़ अनुसार</h2>
+  <div id="seriesShelves"></div>
+
+  <h2 class="secTitle">🎯 आज का Habit लक्ष्य <button class="linkbtn" onclick="go('habit')">Habit Dashboard →</button></h2>
+  <div class="panel habitQuick" id="homeHabit"></div>
+</section>
+
+<!-- ============ BOOKS ============ -->
+<section class="view" id="view-books">
+  <div class="pageHead"><h1>📚 किताबों का Catalogue</h1><p>Cover • Rating • हिंदी/English • Free download • Series & Category-wise — Libby / Apple Books / Kindle जैसा अनुभव</p></div>
+  <div class="filterBar" id="bookFilters"></div>
+  <div class="toolbar">
+    <select id="bookLangSel" onchange="renderBooks()"><option value="">🌐 सभी भाषाएँ</option><option value="hi">हिंदी</option><option value="en">English</option><option value="both">Hinglish / दोनों</option></select>
+    <select id="bookSortSel" onchange="renderBooks()"><option value="pop">⭐ सबसे लोकप्रिय</option><option value="rate">★ Rating</option><option value="new">🆕 नई जोड़ी गई</option><option value="az">A–Z</option><option value="short">छोटी किताब पहले</option></select>
+    <label class="check"><input type="checkbox" id="onlyFreeFull" onchange="renderBooks()"> Full free text उपलब्ध</label>
+    <span id="bookCount" class="muted"></span>
+  </div>
+  <div class="panel" style="margin-bottom:8px">
+    <div class="headRow" style="margin-top:0"><h2 style="margin:0;font-family:'Noto Serif Devanagari',serif">🏆 Best Books Suggestions — Business • Money • Finance</h2>
+    <button class="pillbtn accent" onclick="addTopBusinessToWishlist()">❤️ Top 10 Wishlist में डालें</button></div>
+    <p class="muted small">दुनिया के सबसे प्रसिद्ध पैसा/business किताबें — हर card पर ❤️ Wishlist, 📖 पूरा Summary पढ़ें, 🎧 Summary सुनें (audiobook-style)। नीचे ◉ Status से Pending → Reading → Completed बदलें।</p>
+    <div class="shelf" id="bestBooksShelf"></div>
+  </div>
+  <div class="grid" id="booksGrid"></div>
+</section>
+
+<!-- ============ LISTEN ============ -->
+<section class="view" id="view-listen">
+  <div class="pageHead"><h1>🎧 Podcasts & Audiobooks</h1><p>Full music-player: queue • speed • sleep timer • shuffle • download • offline progress — बिल्कुल free</p></div>
+  <div class="filterBar" id="podFilters"></div>
+  <div class="headRow"><h2>🎙️ Podcast Shows</h2>
+    <div class="inlineForm"><input id="customPodUrl" placeholder="अपना MP3 / Podcast link यहाँ डालें…"><input id="customPodTitle" placeholder="नाम (optional)"><button class="pillbtn accent" onclick="addCustomPodcast()">＋ जोड़ें</button></div>
+  </div>
+  <div class="grid" id="podsGrid"></div>
+  <h2 class="secTitle">📚🎧 Audiobook Summaries — किताबों के सारांश सुनें <span class="muted" style="font-size:13px;font-family:Inter">(हर summary ~10-15 min listening)</span></h2>
+  <p class="muted" style="margin-top:-6px">पूरी किताब घंटों की है — यहाँ उसके मुख्य विचार सारांश में: 📖 पढ़ें या 🎧 सुनें, फिर highlights बनाएं।</p>
+  <div class="shelf" id="summaryShelf"></div>
+  <div class="panel"><h3>⏳ Pending Episodes — बाकी episodes <button class="miniBtn" style="float:right" onclick="pullAllEpisodes()">🔄 सभी Episodes Pull करें</button></h3><div id="pendingEps"></div></div>
+  <h2 class="secTitle">📻 Audiobooks — कोई भी किताब सुनो (Text-to-Speech, हिंदी आवाज़)</h2>
+  <div class="shelf" id="audiobookShelf"></div>
+  <div class="panel"><h3>🎵 My Queue / मेरी Playlist</h3><div id="queueList"><p class="muted">Queue खाली है — किसी episode पर “＋ Queue” दबाएँ।</p></div></div>
+</section>
+
+<!-- ============ LIBRARY ============ -->
+<section class="view" id="view-library">
+  <div class="pageHead"><h1>🗂️ My Library — मेरी लाइब्रेरी</h1><p>Wishlist • To-Read • To-Listen • Uploaded PDFs • Saved Articles • मेरे Notes — सब एक जगह, सब checklist के साथ</p></div>
+  <div class="tabs" id="libTabs">
+    <button data-lib="continue" class="on" onclick="setLibTab('continue')">▶️ Continue</button>
+    <button data-lib="uploaded" onclick="setLibTab('uploaded')">⬆️ Uploaded</button>
+    <button data-lib="articles" onclick="setLibTab('articles')">🔗 Saved Articles</button>
+    <button data-lib="notes" onclick="setLibTab('notes')">✍️ मेरे Notes</button>
+    <button data-lib="wishlist" onclick="setLibTab('wishlist')">❤️ Wishlist</button>
+    <button data-lib="toread" onclick="setLibTab('toread')">📖 To-Read</button>
+    <button data-lib="tolisten" onclick="setLibTab('tolisten')">🎧 To-Listen</button>
+    <button data-lib="done" onclick="setLibTab('done')">✅ Finished</button>
+  </div>
+  <div id="libCounts"></div>
+  <div id="libContent"></div>
+  <div class="duoGrid">
+    <div class="panel">
+      <h3>🔗 Link Save करें — लेख/Article किताब बन जाएगा</h3>
+      <p class="muted">किसी भी webpage का link डालो → पढ़ने लायक article बनकर library में save होगा।</p>
+      <div class="inlineForm"><input id="articleUrl" placeholder="https://… link paste करें" style="flex:2"><button class="pillbtn accent" id="fetchArticleBtn" onclick="fetchArticle()">बनाओ 📖</button></div>
+      <p class="muted small" id="articleStatus"></p>
+    </div>
+    <div class="panel">
+      <h3>✍️ Text / Note लिखें — किताब की तरह पढ़ें</h3>
+      <div class="inlineForm col"><input id="noteTitle" placeholder="शीर्षक — जैसे: मेरी डायरी, कहानी idea…"><textarea id="noteBody" rows="4" placeholder="यहाँ लिखें या paste करें… आपकी लिखी हुई बातें भी किताब बन जाएँगी 📚"></textarea>
+      <button class="pillbtn accent" onclick="saveNote()">Save as Book 📘</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ HIGHLIGHTS ============ -->
+<section class="view" id="view-highlights">
+  <div class="pageHead"><h1>⭐ Highlights & Quote Studio</h1><p>पसंदीदा lines save करो • Dictionary देखो • सुंदर Quote Image बनाकर WhatsApp/Instagram पर share करो</p></div>
+  <div class="duoGrid">
+    <div class="panel"><h3>🖼️ Quote Image Studio</h3><div id="quotePreview"></div>
+      <label>Template <select id="quoteTpl" onchange="drawQuote()"></select></label>
+      <label>Font <select id="quoteFont" onchange="drawQuote()"><option value="serif">Serif क्लासिक</option><option value="sans">Modern Sans</option><option value="hindi">हिंदी Bold</option></select></label>
+      <div class="rowbtns"><button class="pillbtn accent" onclick="downloadQuote()">⬇️ PNG Download</button><button class="pillbtn" onclick="shareQuote()">📤 Share</button><button class="pillbtn" onclick="randomQuoteTpl()">🎲 Random Style</button></div>
+    </div>
+    <div class="panel"><h3>📌 मेरे Saved Highlights <span id="hlCount"></span></h3><div id="highlightList"></div></div>
+  </div>
+</section>
+
+<!-- ============ HABIT ============ -->
+<section class="view" id="view-habit">
+  <div class="pageHead"><h1>🔥 Reading + Listening Habit</h1><p>Streak • Daily goal • Pomodoro timer • Badges — छोटा रोज़, बड़ा बदलाव</p></div>
+  <div id="habitDashboard"></div>
+  <div class="duoGrid">
+    <div class="panel"><h3>⏱️ Focus Timer (Pomodoro)</h3><div id="pomodoro"></div></div>
+    <div class="panel"><h3>⚡ Speed-Reading Trainer</h3><p class="muted">शब्द तेज़ी से flash होंगे — आँखें स्थिर, दिमाग तेज़।</p><div id="speedTrainer"></div></div>
+  </div>
+  <div class="panel"><h3>✨ 100+ Features — सब कुछ एक ही App में</h3><div id="featureList" class="featureGrid"></div></div>
+</section>
+
+<!-- ============ LIVE LIBRARY 1000+ ============ -->
+<section class="view" id="view-live">
+  <div class="pageHead"><h1>🌐 Live Library — 1000+ Books & Audiobooks</h1>
+  <p>Open Library (internet की सबसे बड़ी free library) से सीधे pull — category चुनें या खोजें, page बदलते रहें, summary पढ़ें/सुनें, wishlist में डालें।</p></div>
+  <div class="toolbar">
+    <input id="liveQuery" placeholder="🔍 खोजें — atomic habits, business, प्रेमचंद, investing…" style="flex:1;min-width:200px;padding:11px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink)" onkeydown="if(event.key==='Enter')liveSearch()">
+    <button class="pillbtn accent" onclick="liveSearch()">खोजें 🔍</button>
+    <button class="pillbtn" onclick="fetchLive(1,true)">🔄 फिर से Pull करें</button>
+    <span id="liveCount" class="muted"></span>
+  </div>
+  <div class="filterBar" id="liveCats" style="padding-top:2px"></div>
+  <p id="liveStatus" class="muted"></p>
+  <div class="grid" id="liveGrid"></div>
+  <div class="rowbtns" style="justify-content:center">
+    <button class="pillbtn" onclick="fetchLive(live.page-1)">← पिछला Page</button>
+    <b id="livePageInfo"></b>
+    <button class="pillbtn" onclick="fetchLive(live.page+1)">अगला Page →</button>
+  </div>
+  <p class="muted small" style="text-align:center">📖 Summary button किताब का सारांश (Open Library description से) आपकी library में save करके खोलता है। 🎧 से वही सारांश आवाज़ में सुनें। पूरी किताबें Open Library/Archive पर free उपलब्ध होती हैं — card पर ↗ link दिया है।</p>
+</section>
+
+<!-- ============ WATCH: YOUTUBE + INSTAGRAM ============ -->
+<section class="view" id="view-watch">
+  <div class="pageHead"><h1>🎬 Watch — YouTube & Instagram Reels</h1>
+  <p>Channel, playlist या video का link save करो → यहीं देखो। Reels के link save करो → यहीं चलाओ।</p></div>
+  <div class="duoGrid">
+    <div class="panel">
+      <h3>▶️ YouTube — Channel / Playlist / Video</h3>
+      <p class="muted small">किसी भी type का link paste करें:<br>• Channel: <span class="muted">youtube.com/@handle</span> या <span class="muted">/channel/UC…</span><br>• Playlist: <span class="muted">youtube.com/playlist?list=PL…</span><br>• Video: <span class="muted">youtube.com/watch?v=…</span></p>
+      <div class="inlineForm col">
+        <input id="ytUrl" placeholder="YouTube link यहाँ paste करें…">
+        <button class="pillbtn accent" id="ytSaveBtn" onclick="saveYouTube()">➕ Save करें और देखें</button>
+      </div>
+      <p class="muted small" id="ytStatus"></p>
+      <div id="ytSaved"></div>
+    </div>
+    <div class="panel">
+      <h3>📸 Instagram — Reels / Posts</h3>
+      <p class="muted small">Reel/Post का link paste करें (Share → Copy link) — reel-wise यहीं देख सकेंगे। Profile link भी save होगा (Instagram profile pages app के अंदर embed नहीं होते, इसलिए profile ↗ Instagram में खुलेगा)।</p>
+      <div class="inlineForm col">
+        <input id="igUrl" placeholder="Instagram reel/post/profile link…">
+        <button class="pillbtn accent" onclick="saveInstagram()">➕ Save Reel करें</button>
+      </div>
+      <p class="muted small" id="igStatus"></p>
+      <div id="igSaved"></div>
+    </div>
+  </div>
+  <div class="panel"><h3>💡 कैसे काम करता है?</h3>
+  <p class="muted small">• <b>YouTube channel:</b> link से channel पहचानकर उसकी <b>सारी uploads playlist</b> और latest videos (RSS से) यहीं मिलते हैं — एक-एक video thumbnail पर click करके देखो।<br>
+  • <b>Playlist:</b> पूरी playlist embedded player में next-next करके चलेगी।<br>
+  • <b>Instagram reels:</b> public reels Instagram के official embed से यहीं play होते हैं; private/login reels ↗ Instagram में खुलेंगे।<br>
+  • सारा saved data आपके browser में रहता है — Free Sync code से दूसरे device पर ले जा सकते हैं।</p></div>
+</section>
+</main>
+
+<div id="watchModal" class="modal hidden"><div class="modalCard" style="max-width:860px;width:100%">
+  <button class="closeX" onclick="closeWatch()">✕</button><h2 id="watchTitle" style="margin-top:0;padding-right:40px">Watch</h2>
+  <div id="watchFrameWrap" class="watchFrame"></div>
+  <div class="rowbtns"><a id="watchExternal" class="pillbtn accent" style="text-decoration:none" target="_blank" rel="noopener" href="#">↗ मूल App में खोलें</a>
+</div>
+  <p class="muted small">Video नहीं चल रहा? कभी-कभी owner embed रोकता है — तब ↗ बटन से सीधे YouTube/Instagram में देखें।</p>
+</div></div>
+
+<footer>
+  <p>📚 <b>PadhoSuno</b> — Free forever. किताबें public-domain / open-access स्रोतों (Project Gutenberg, Internet Archive, Wikisource) से जुड़ी हैं; PDF/EPUB आप खुद upload करते हैं, इसलिए कोई copyright या subscription issue नहीं।</p>
+  <p class="muted">Data आपके browser (localStorage) में save होता है • Free Sync code से दूसरे device पर ले जाएँ • Made for Hindi + English readers ❤️</p>
+</footer>
+
+<!-- ===== FULL MUSIC PLAYER ===== -->
+<div id="playerBar">
+  <div class="nowCover" id="nowCover" onclick="togglePlayerExpand()">🎧</div>
+  <div class="nowMeta" onclick="togglePlayerExpand()"><b id="nowTitle">कोई episode नहीं चुना</b><small id="nowSub">Podcast / Audiobook चुनकर ▶ दबाएँ</small></div>
+  <div class="playerCtrls">
+    <button onclick="prevTrack()">⏮</button><button class="playBig" id="playBtn" onclick="togglePlay()">▶</button><button onclick="nextTrack()">⏭</button>
+    <button onclick="cycleRepeat()" id="repeatBtn" title="Repeat">🔁</button><button onclick="toggleShuffle()" id="shuffleBtn" title="Shuffle">🔀</button>
+  </div>
+  <div class="seekWrap"><span id="curTime">0:00</span><input type="range" id="seekBar" min="0" max="1000" value="0" oninput="seekTo(this.value)"><span id="durTime">0:00</span></div>
+  <audio id="audioEl" preload="metadata"></audio>
+</div>
+<div id="playerExpand" class="sheet">
+  <button class="closeX" onclick="togglePlayerExpand(false)">✕</button>
+  <div class="expandCover" id="expCover">🎧</div><h2 id="expTitle"></h2><p id="expSub" class="muted"></p>
+  <div class="seekWrap wide"><span id="expCur">0:00</span><input type="range" id="seekBar2" min="0" max="1000" value="0" oninput="seekTo(this.value)"><span id="expDur">0:00</span></div>
+  <div class="expCtrls">
+    <button onclick="prevTrack()">⏮</button><button class="playHuge" onclick="togglePlay()" id="playBtn2">▶</button><button onclick="nextTrack()">⏭</button>
+  </div>
+  <div class="ctrlGrid">
+    <label>Speed <select id="speedSel" onchange="setSpeed(this.value)"><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select></label>
+    <label>🌙 Sleep Timer <select id="sleepSel" onchange="setSleep(this.value)"><option value="0">Off</option><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">60 min</option></select></label>
+    <label>🔊 Volume <input type="range" id="volBar" min="0" max="100" value="85" oninput="audioEl.volume=this.value/100"></label>
+    <button class="pillbtn" onclick="downloadCurrent()">⬇️ Download MP3</button>
+    <button class="pillbtn" onclick="addCurrentToListen()">🎧 To-Listen में डालें</button>
+  </div>
+  <h3>🎵 Queue / Playlist</h3><div id="expQueue"></div>
+</div>
+
+<!-- ===== READER ===== -->
+<div id="reader" class="closed">
+  <div class="readerTop">
+    <button class="iconbtn light" onclick="closeReader()">← वापस</button>
+    <div class="readerTitle"><b id="rTitle"></b><small id="rSub"></small></div>
+    <button class="iconbtn light" id="rListenBtn" onclick="toggleTTS()">🎧 सुनो</button>
+    <button class="iconbtn light" onclick="toggleReaderPanel('aa')">Aa</button>
+    <button class="iconbtn light" onclick="toggleReaderPanel('toc')">☰</button>
+    <button class="iconbtn light" onclick="saveBookmark()">🔖</button>
+  </div>
+  <div class="readerProgress"><div id="rProgBar"></div></div>
+  <div id="readerPanelAa" class="readerPanel hidden">
+    <div class="aaGrid">
+      <label>Theme <div class="themeDots"><button data-rt="paper" onclick="setReaderTheme('paper')"></button><button data-rt="sepia" onclick="setReaderTheme('sepia')"></button><button data-rt="dark" onclick="setReaderTheme('dark')"></button><button data-rt="night" onclick="setReaderTheme('night')"></button><button data-rt="green" onclick="setReaderTheme('green')"></button></div></label>
+      <label>Font Size <input type="range" id="fontSizeR" min="15" max="30" value="19" oninput="applyReaderStyle()"><span id="fontSizeVal"></span></label>
+      <label>Line Height <input type="range" id="lineHR" min="13" max="24" value="17" oninput="applyReaderStyle()"></label>
+      <label>Width <input type="range" id="widthR" min="52" max="96" value="76" oninput="applyReaderStyle()"></label>
+      <label>Font <select id="readerFontSel" onchange="applyReaderStyle()"><option value="serif">Serif (किताब)</option><option value="sans">Sans (आसान)</option><option value="hindi">हिंदी Serif</option><option value="dys">Accessible / Dyslexia-friendly</option></select></label>
+      <label>Brightness <input type="range" id="brightR" min="60" max="115" value="100" oninput="applyReaderStyle()"></label>
+      <label>Mode <select id="readerModeSel" onchange="applyReaderStyle()"><option value="scroll">Scroll</option><option value="page">Flip Pages 📄</option><option value="pdf" id="pdfModeOpt">PDF Pages (upload के बाद)</option></select></label>
+      <label>Accent Color <div class="themeDots accents"><button style="--c:#c2410c" onclick="setAccent('#c2410c')"></button><button style="--c:#0f766e" onclick="setAccent('#0f766e')"></button><button style="--c:#7c3aed" onclick="setAccent('#7c3aed')"></button><button style="--c:#0369a1" onclick="setAccent('#0369a1')"></button><button style="--c:#be185d" onclick="setAccent('#be185d')"></button></div></label>
+    </div>
+  </div>
+  <div id="readerPanelToc" class="readerPanel hidden"><h3>📑 Chapters / अध्याय</h3><div id="tocList"></div><h3>🔖 Bookmarks</h3><div id="bookmarkList"></div></div>
+
+  <div id="pdfStage" class="hidden">
+    <div class="pdfBar"><button onclick="pdfPage(-1)">← Prev</button><span id="pdfPageInfo"></span><button onclick="pdfPage(1)">Next →</button>
+    <button onclick="pdfZoom(-0.15)">− Zoom</button><button onclick="pdfZoom(0.15)">＋ Zoom</button><button onclick="pdfFit()">Fit</button><button onclick="pdfRotate()">⟳ Rotate</button>
+    <label class="check lightc"><input type="checkbox" id="pdfSpread" onchange="renderPdfPage()"> Spread</label></div>
+    <div id="pdfCanvasWrap"></div>
+  </div>
+
+  <div id="readerScroll">
+    <div id="readerPage">
+      <p class="chapKicker" id="rKicker"></p><h1 id="rChapTitle"></h1>
+      <div id="rBody"></div>
+      <div class="flipNav"><button onclick="changeChapter(-1)">← पिछला अध्याय</button><span id="rChapInfo"></span><button onclick="changeChapter(1)">अगला अध्याय →</button></div>
+      <div class="readerEnd">
+        <button class="pillbtn" onclick="finishBook()">✅ Finished मार्क करें</button>
+        <button class="pillbtn" onclick="rateCurrent()">⭐ Rating दें</button>
+        <button class="pillbtn accent" onclick="changeChapter(1)">आगे पढ़ें →</button>
+      </div>
+      <div id="rNotesBox"></div>
+    </div>
+    <div class="flipZone left" onclick="flipPage(-1)"></div><div class="flipZone right" onclick="flipPage(1)"></div>
+  </div>
+  <div id="selToolbar" class="hidden">
+    <button onclick="selAction('highlight')">🖍️ Highlight</button><button onclick="selAction('quote')">⭐ Save Quote</button>
+    <button onclick="selAction('copy')">📋 Copy</button><button onclick="selAction('dict')">📖 Dictionary</button>
+    <button onclick="selAction('note')">✍️ Note</button><button onclick="selAction('share')">🖼️ Quote Image</button>
+  </div>
+  <div id="dictCard" class="hidden"></div>
+  <div class="readerBottom">
+    <button onclick="changeChapter(-1)">⏮ अध्याय</button>
+    <input type="range" id="rChapSlider" min="0" max="10" value="0" oninput="jumpChapter(this.value)">
+    <button onclick="changeChapter(1)">अध्याय ⏭</button><span id="rTimeLeft" class="muted"></span>
+  </div>
+</div>
+
+<!-- ===== MODALS ===== -->
+<div id="syncModal" class="modal hidden"><div class="modalCard">
+  <button class="closeX" onclick="closeModal('syncModal')">✕</button><h2>☁️ Free Sync — बिना account</h2>
+  <p class="muted">आपका data इस browser में auto-save होता है। दूसरे phone/laptop पर ले जाने के लिए नीचे से <b>Sync Code</b> copy करके वहाँ paste करें, या Backup file download करें। कोई server, कोई subscription नहीं।</p>
+  <p id="syncStatus" class="savedNote"></p>
+  <button class="pillbtn accent" onclick="exportBackup()">⬇️ Backup File Download</button>
+  <label class="filelbl">Backup Import करें <input type="file" accept=".json" onchange="importBackup(this)"></label>
+  <h3>🔑 Sync Code (copy-paste)</h3>
+  <textarea id="syncCodeOut" rows="3" readonly placeholder="Code बनाने के लिए नीचे दबाएँ"></textarea>
+  <div class="rowbtns"><button class="pillbtn" onclick="makeSyncCode()">Code बनाएँ</button><button class="pillbtn" onclick="copySyncCode()">📋 Copy</button></div>
+  <textarea id="syncCodeIn" rows="3" placeholder="दूसरे device का code यहाँ paste करें…"></textarea>
+  <button class="pillbtn accent" onclick="applySyncCode()">इस device पर लागू करें ↻</button>
+  <h3>⚙️ पसंद Customize करें</h3>
+  <div class="rowbtns"><span>App Theme:</span><button class="pillbtn" onclick="setAppTheme('light')">☀️ Light</button><button class="pillbtn" onclick="setAppTheme('dark')">🌙 Dark</button><span>Daily Goal:</span><input type="number" id="goalInput" min="5" max="240" style="width:80px" onchange="setGoal(this.value)"> min</div>
+  <p class="muted small">📱 Phone पर: browser menu → “Add to Home Screen” — app जैसा icon बन जाएगा। Desktop पर उसी तरह Install करें।</p>
+</div></div>
+
+<div id="noteModal" class="modal hidden"><div class="modalCard">
+  <button class="closeX" onclick="closeModal('noteModal')">✕</button><h2>✍️ Note जोड़ें</h2>
+  <p class="muted" id="noteModalSel"></p><textarea id="noteModalText" rows="4" placeholder="अपना note लिखें…"></textarea>
+  <button class="pillbtn accent" onclick="saveModalNote()">Save करें</button>
+</div></div>
+
+<div id="toast"></div>
+<script src="data.js"></script>
+<script src="data2.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

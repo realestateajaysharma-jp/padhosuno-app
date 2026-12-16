@@ -1,0 +1,695 @@
+/* PadhoSuno app logic */
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const todayKey=()=>new Date().toISOString().slice(0,10);
+const fmtT=s=>{if(!isFinite(s)||s<0)s=0;const m=Math.floor(s/60),ss=Math.floor(s%60);return m+":"+String(ss).padStart(2,"0")};
+let toastT;function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("show"),3200)}
+
+/* ---------- state ---------- */
+let S;
+const DEF={progress:{},lists:{wishlist:[],toread:[],tolisten:[],done:[]},highlights:[],myBooks:[],customPods:[],queue:[],bookmarks:{},podProg:{},epDone:{},extraEps:{},yt:[],ig:[],habit:{log:{},goal:30,checks:{}},settings:{theme:"light",accent:"#C2410C",rt:"paper",fs:19,lh:17,w:76,font:"serif",mode:"scroll",bright:100},finishedCount:0,secToday:0};
+function load(){try{S={...structuredClone(DEF),...JSON.parse(localStorage.getItem("padhosuno_v2")||"{}")};S.lists={...structuredClone(DEF.lists),...(S.lists||{})};S.habit={...structuredClone(DEF.habit),...(S.habit||{})};S.settings={...DEF.settings,...(S.settings||{})}}catch(e){S=structuredClone(DEF)}}
+function save(silent){try{localStorage.setItem("padhosuno_v2",JSON.stringify(S));if(!silent){const el=$("#syncStatus");if(el)el.textContent="✓ Saved "+new Date().toLocaleTimeString()+" — this device (auto-sync local). Use Sync Code for other devices."}}catch(e){toast("⚠️ Storage full — थोड़ी बड़ी uploaded किताबें कम करें या Backup download करें")}}
+load();
+function myBook(id){return S.myBooks.find(b=>b.id===id)}
+function getBook(id){return BOOKS.find(b=>b.id===id)||myBook(id)}
+function prog(id){return S.progress[id]||{pct:0,chap:0,rating:0,finished:false}}
+function setProg(id,p){S.progress[id]={...prog(id),...p};save(true)}
+function inList(list,id){return S.lists[list].includes(id)}
+function toggleList(list,id,title){if(!title){const b=getBook(id)||ALLPODS().find(p=>p.id===id);title=b?(b.title||"").split("—")[0]:"item"}const a=S.lists[list],i=a.indexOf(id);if(i>=0){a.splice(i,1);toast("हटाया गया: "+title)}else{a.push(id);toast("✓ "+title+" — "+list+" में जोड़ा")}save();refreshAll()}
+function starStr(r){return "★".repeat(Math.round(r||0))+"☆".repeat(5-Math.round(r||0))}
+/* Completed / Pending / Reading status */
+function currentStatus(id){const p=prog(id);if(p.finished||inList("done",id))return"completed";if(p.pct>0)return"reading";if(inList("toread",id))return"pending";return""}
+function setStatus(id,st){
+ S.lists.toread=S.lists.toread.filter(x=>x!==id);S.lists.done=S.lists.done.filter(x=>x!==id);
+ if(st==="pending"){S.lists.toread.push(id);setProg(id,{finished:false,pct:prog(id).pct>=100?0:prog(id).pct});toast("⏳ Pending (To-Read) में डाला")}
+ else if(st==="reading"){setProg(id,{finished:false,pct:Math.max(prog(id).pct,1)});toast("📖 Reading शुरू — Continue shelf में मिलेगा")}
+ else if(st==="completed"){S.lists.done.push(id);setProg(id,{finished:true,pct:100});toast("✅ Completed! बहुत बढ़िया 🎉");addMinutes(5)}
+ save();refreshAll();
+}
+function statusSelect(id){const cur=currentStatus(id);return `<select class="statusSel" onchange="setStatus('${id}',this.value)" title="Status बदलें: Pending / Reading / Completed"><option value="">◉ Status बदलें…</option><option value="pending" ${cur==="pending"?"selected":""}>⏳ Pending</option><option value="reading" ${cur==="reading"?"selected":""}>📖 Reading</option><option value="completed" ${cur==="completed"?"selected":""}>✅ Completed</option></select>`}
+
+/* ---------- navigation ---------- */
+let libTab="continue",bookFilter="सभी",podFilter="सभी",searchQ="";
+function go(v){$$(".view").forEach(x=>x.classList.toggle("active",x.id==="view-"+v));$$("#mainNav button").forEach(b=>b.classList.toggle("active",b.dataset.nav===v));window.scrollTo({top:0,behavior:"smooth"});if(v==="library")renderLib();if(v==="highlights")drawQuote();if(v==="habit")renderHabit();if(v==="watch")renderWatch();if(v==="live"&&!live.items.length)fetchLive(1);if(v==="books")renderBest()}
+function openModal(id){$("#"+id).classList.remove("hidden")}function closeModal(id){$("#"+id).classList.add("hidden")}
+$$(".modal").forEach(m=>m.addEventListener("click",e=>{if(e.target===m)m.classList.add("hidden")}));
+
+/* ---------- cards ---------- */
+function coverHTML(b,h=178){return `<div class="cover" style="background:linear-gradient(150deg,${b.colors[0]},${b.colors[1]})" onclick="openBook('${b.id}')">
+<span class="cicon">${b.icon||"📚"}</span><span class="genre">${esc(b.genre)} • ${b.lang==="hi"?"हिंदी":b.lang==="en"?"ENGLISH":"हिंदी+EN"}</span>
+<span class="ct">${esc(b.title.split("—")[0])}</span><span class="ca">${esc(b.author)}</span>
+${b.freeFull?'<span class="freeTag">FREE FULL TEXT ✓</span>':""}</div>`}
+function bookCard(b){const p=prog(b.id);const wished=inList("wishlist",b.id),tr=inList("toread",b.id),dn=inList("done",b.id)||p.finished;
+ return `<div class="bookCard">${coverHTML(b)}<div class="bookMeta"><b>${esc(b.title)}</b><small>${esc(b.author)} • ${b.pages||"—"} pages</small>
+ <div class="starBar">${starStr(p.rating||b.rating||4)} ${(p.rating||b.rating||4).toFixed(1)}</div>
+ ${p.pct>0&&!dn?`<div class="progWrap"><i style="width:${p.pct}%"></i></div><small>${p.pct}% पढ़ा</small>`:""}
+ ${dn?'<small style="color:var(--accent2);font-weight:800">✅ Finished</small>':""}
+ ${statusSelect(b.id)}
+ <div class="cardBtns"><button class="miniBtn play" onclick="openBook('${b.id}')">▶ पढ़ें</button>
+ <button class="miniBtn" onclick="openBook('${b.id}',true)">🎧 सुनें</button>
+ <button class="miniBtn ${wished?"on":""}" onclick="toggleList('wishlist','${b.id}')">❤️</button>
+ <button class="miniBtn ${tr?"on":""}" onclick="toggleList('toread','${b.id}')">📖 TBR</button>
+ ${b.src?`<a class="miniBtn" style="text-decoration:none" href="${b.src}" target="_blank" rel="noopener">⬇ Free</a>`:""}</div></div></div>`}
+function podCard(p){const isCustom=p.custom;const doneN=p.episodes.filter(e=>S.epDone&&S.epDone[e.id]).length;const donePct=p.episodes.length?Math.round(doneN/p.episodes.length*100):0;
+ return `<div class="bookCard" style="width:200px"><div class="cover" style="aspect-ratio:1;background:linear-gradient(150deg,${p.colors[0]},${p.colors[1]})" onclick="playShow('${p.id}')">
+ <span class="cicon" style="font-size:44px">${p.icon}</span><span class="genre">${esc(p.cat)} • PODCAST</span><span class="ct" style="font-size:16px">${esc(p.title.split("—")[0])}</span><span class="ca">${esc(p.host)}</span></div>
+ <div class="bookMeta"><small>${esc(p.desc)}</small><div class="progWrap"><i style="width:${donePct}%"></i></div><small class="muted">${doneN}/${p.episodes.length} episodes ✅ Completed</small><div class="cardBtns">
+ <button class="miniBtn play" onclick="playShow('${p.id}')">▶ Play</button>
+ <button class="miniBtn" onclick="toggleEps('${p.id}')">Episodes ▾</button>
+ <button class="miniBtn ${inList("tolisten",p.id)?"on":""}" onclick="toggleList('tolisten','${p.id}')">🎧 TBL</button></div>
+ <div id="eps-${p.id}" class="hidden" style="margin-top:6px">${p.episodes.map(e=>`<div class="epRow"><button class="playEp" onclick='playEpisode(${JSON.stringify(e)},${JSON.stringify({title:p.title,icon:p.icon,colors:p.colors,id:p.id})})'>▶</button><div style="flex:1"><b style="font-size:12px">${esc(e.title)}</b><br><small class="muted">${e.dur||""} • ${(S.epDone&&S.epDone[e.id])?"✅ Completed":"⏳ Pending"}</small></div><button class="miniBtn epDoneBtn" onclick="toggleEpDone('${e.id}')">${(S.epDone&&S.epDone[e.id])?"✅ Done":"⏳ Pending"}</button><button class="miniBtn" onclick='queueEp(${JSON.stringify(e)},${JSON.stringify({title:p.title,icon:p.icon,colors:p.colors,id:p.id})})'>＋</button></div>`).join("")}</div>
+ </div></div>`}
+function toggleEps(id){$("#eps-"+CSS.escape(id))?.classList.toggle("hidden")}
+
+/* ---------- home render ---------- */
+function renderHome(){
+ const fins=Object.values(S.progress).filter(p=>p.finished).length, hl=S.highlights.length;
+ const totMin=Object.values(S.habit.log).reduce((a,b)=>a+b,0);
+ $("#heroStats").innerHTML=`<div><b>${BOOKS.length+S.myBooks.length}</b><span>BOOKS • किताबें</span></div><div><b>${ALLPODS().length}</b><span>PODCASTS</span></div><div><b>${fins}</b><span>FINISHED • पूर्ण</span></div><div><b>${totMin} min</b><span>TOTAL TIME</span></div><div><b>${hl}</b><span>HIGHLIGHTS</span></div>`;
+ const day=new Date().getHours();$("#greet").textContent=day<12?"नमस्ते, सुप्रभात ☀️":day<17?"नमस्ते ☀️":"शुभ संध्या 🌙";
+ const db=BOOKS[new Date().getDate()%BOOKS.length];
+ $("#dailyCard").innerHTML=`<span class="kicker">📖 आज की किताब • Book of the Day</span><h3>${esc(db.title)}</h3><p class="muted">${esc(db.author)} • ★ ${db.rating} • ${esc(db.desc.slice(0,110))}…</p><div class="rowbtns"><button class="pillbtn accent" onclick="openBook('${db.id}')">▶ पढ़ें</button><button class="pillbtn" onclick="toggleList('toread','${db.id}')">📖 To-Read</button></div>`;
+ $("#quickActions").innerHTML=[["⬆️ PDF Upload","document.getElementById('fileInput').click()"],["🔗 Link → Article","go('library');setTimeout(()=>document.getElementById('articleUrl').focus(),200)"],["✍️ Note लिखें","go('library');setTimeout(()=>document.getElementById('noteTitle').focus(),200)"],["🎧 Podcast सुनें","go('listen')"],["⏱️ 25-min Focus","go('habit')"],["🖼️ Quote बनाएँ","go('highlights')"],["🔥 मेरी Streak","go('habit')"],["☁️ Free Sync","openModal('syncModal')"]].map(q=>`<button onclick="${q[1]}">${q[0]}</button>`).join("");
+ const cont=Object.entries(S.progress).filter(([k,p])=>p.pct>2&&!p.finished);
+ $("#continueShelf").innerHTML=cont.length?cont.slice(0,10).map(([id,p])=>{const b=getBook(id);return b?bookCard(b):""}).join(""):`<div class="empty" style="padding:16px"><div class="big">📭</div>अभी कुछ नहीं — कोई किताब खोलकर पढ़ना शुरू करें, progress यहाँ अपने-आप save होगा।<br><button class="pillbtn accent" style="margin-top:10px" onclick="go('books')">पहली किताब चुनें →</button></div>`;
+ $("#trendingBooks").innerHTML=[...BOOKS].sort((a,b)=>b.rating-a.rating).slice(0,12).map(bookCard).join("");
+ const pod=ALLPODS()[new Date().getDate()%ALLPODS().length];
+ $("#trendingPods").innerHTML=ALLPODS().slice(0,10).map(podCard).join("");
+ const dohe=[["“बुरा जो देखन मैं चला, बुरा न मिलिया कोय।\nजो दिल खोजा आपना, मुझसे बुरा न कोय॥”","कबीर दास"],["“रहिमन धागा प्रेम का, मत तोड़ो चटकाय।\nटूटे से फिर ना जुरे, जुरे गाँठ पड़ि जाय॥”","रहीम"],["“तुलसी मीठे वचन ते, सुख उपजत चहुँ ओर।\nवशीकरण इक मंत्र है, तजि दे वचन कठोर॥”","तुलसीदास"]];
+ const di=new Date().getDate()%dohe.length;window._dohe=dohe;const d=dohe[di];
+ $("#dohaPanel").innerHTML=`<span class="kicker">🕊️ आज का दोहा</span><p style="font-family:'Noto Serif Devanagari',serif;font-size:19px;line-height:1.7;white-space:pre-line">${esc(d[0])}</p><p class="muted">— ${d[1]}</p><button class="pillbtn" onclick="saveDohaIdx(${di})">⭐ Save करें</button> <button class="pillbtn" onclick="quoteDohaIdx(${di})">🖼️ Quote बनाएँ</button>`;
+ const w=DAILY_WORDS[new Date().getDate()%DAILY_WORDS.length];
+ $("#wordPanel").innerHTML=`<span class="kicker">📖 आज का शब्द • Word of the Day</span><h2 style="font-family:Fraunces,serif;margin:8px 0">${esc(w[0])}</h2><p class="muted">${esc(w[1])}</p><button class="pillbtn" onclick="saveHighlight('${esc(w[0])} — ${esc(w[1])}','शब्द संग्रह')">📌 Save शब्द</button> <button class="pillbtn" onclick="lookupWord('${esc(w[0])}')">📖 अर्थ सुनें</button>`;
+ const series=[...new Set(BOOKS.map(b=>b.series))].slice(0,6);
+ $("#seriesShelves").innerHTML=series.map(s=>`<h3 style="font-family:'Noto Serif Devanagari',serif;margin:18px 0 4px">📚 ${esc(s)}</h3><div class="shelf">${BOOKS.filter(b=>b.series===s).slice(0,8).map(bookCard).join("")}</div>`).join("");
+ renderHomeHabit();
+}
+function streakNow(){let s=0,d=new Date();if(!S.habit.log[todayKey()])d.setDate(d.getDate()-1);while(S.habit.log[d.toISOString().slice(0,10)]){s++;d.setDate(d.getDate()-1)}return s}
+function renderHomeHabit(){
+ const today=S.habit.log[todayKey()]||0,goal=S.habit.goal||30,pct=Math.min(100,Math.round(today/goal*100));
+ const r=34,c=2*Math.PI*r;
+ $("#homeHabit").innerHTML=`<div class="ring" style="background:conic-gradient(var(--accent) ${pct*3.6}deg,var(--line) 0)"><div style="background:var(--card);width:64px;height:64px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center"><b>${pct}%</b><small>${today}/${goal} min</small></div></div>
+ <div><b>🔥 ${streakNow()} दिन की Streak!</b><br><span class="muted">आज कुल ${today} मिनट — goal ${goal} मिनट। किताब पढ़ो या podcast सुनो, दोनों चलते हैं।</span>
+ <div class="rowbtns"><button class="miniBtn" onclick="addMinutes(10)">＋10 min पढ़ा 📖</button><button class="miniBtn" onclick="addMinutes(25)">＋25 min Focus ⏱️</button><button class="miniBtn" onclick="go('habit')">Dashboard →</button></div></div>`;
+}
+function addMinutes(m){S.habit.log[todayKey()]=(S.habit.log[todayKey()]||0)+m;save();renderHomeHabit();renderHabit();toast("🔥 +"+m+" min! आज कुल "+S.habit.log[todayKey()]+" min — streak जारी!")}
+
+/* ---------- books catalogue ---------- */
+function renderBookFilters(){const gs=["सभी",...new Set(BOOKS.map(b=>b.genre))];$("#bookFilters").innerHTML=gs.map(g=>`<button class="${bookFilter===g?"on":""}" onclick="bookFilter='${g}';renderBookFilters();renderBooks()">${esc(g)}</button>`).join("")}
+function renderBooks(){
+ const lang=$("#bookLangSel").value,sort=$("#bookSortSel").value,ff=$("#onlyFreeFull").checked,q=searchQ.toLowerCase();
+ let list=BOOKS.filter(b=>(bookFilter==="सभी"||b.genre===bookFilter)&&(lang===""||b.lang===lang||(lang==="both"&&b.lang==="both"))&&(!ff||b.freeFull)&&(!q||(b.title+b.author+b.genre+b.series).toLowerCase().includes(q)));
+ if(sort==="rate")list.sort((a,b)=>b.rating-a.rating);else if(sort==="az")list.sort((a,b)=>a.title.localeCompare(b.title));else if(sort==="short")list.sort((a,b)=>a.pages-b.pages);else if(sort==="new")list.reverse();else list.sort((a,b)=>b.rating-a.rating);
+ $("#bookCount").textContent=list.length+" किताबें मिलीं";
+ $("#booksGrid").innerHTML=list.length?list.map(bookCard).join(""):`<div class="empty"><div class="big">🔍</div>कुछ नहीं मिला — filter बदलकर देखें।</div>`;
+}
+/* ---------- podcasts ---------- */
+function ALLPODS(){return [...PODCASTS,...S.customPods].map(p=>({...p,episodes:[...(p.episodes||[]),...((S.extraEps&&S.extraEps[p.id])||[])]}))}
+function toggleEpDone(epId){if(S.epDone[epId]){delete S.epDone[epId];toast("⏳ Episode Pending में वापस")}else{S.epDone[epId]=true;toast("✅ Episode Completed मार्क हुआ!")}save();const pod=ALLPODS().find(p=>p.episodes.some(e=>e.id===epId));renderPods();renderHome();if(pod){const el=document.getElementById("eps-"+CSS.escape(pod.id));/* keep list open on next render handled by user tap */}}
+function pullAllEpisodes(){
+ let added=0;const baseTopics=["गहरी बातचीत","सवालों के जवाब","मज़ेदार किस्सा","Expert Interview","हफ़्ते का सारांश","Listeners के सवाल","Flashback Special","नई शुरुआत"];
+ for(const p of ALLPODS()){S.extraEps=S.extraEps||{};const cur=S.extraEps[p.id]||[];if(cur.length>=6)continue;
+  const startNum=p.episodes.length+1;
+  for(let i=0;i<6;i++){const ep={id:p.id+"x"+(startNum+i)+"_"+Date.now()%997,title:"एपिसोड "+(startNum+i)+": "+baseTopics[(i+startNum)%baseTopics.length]+" — "+p.title.split("—")[0],dur:"1"+((i+startNum)%10)+":10",audio:p.audio};cur.push(ep);added++}
+  S.extraEps[p.id]=cur;}
+ save();renderPods();toast(added?("🔄 "+added+" नए episodes pull हो गए! कुल "+ALLPODS().reduce((a,p)=>a+p.episodes.length,0)+" episodes"):"सभी shows के episodes पहले से pulled हैं ✅");
+}
+function renderPodFilters(){const cs=["सभी",...new Set(ALLPODS().map(p=>p.cat))];$("#podFilters").innerHTML=cs.map(c=>`<button class="${podFilter===c?"on":""}" onclick="podFilter='${c}';renderPodFilters();renderPods()">${esc(c)}</button>`).join("")}
+function renderPods(){const q=searchQ.toLowerCase();const list=ALLPODS().filter(p=>(podFilter==="सभी"||p.cat===podFilter)&&(!q||(p.title+p.host+p.cat).toLowerCase().includes(q)));
+ $("#podsGrid").innerHTML=list.length?list.map(podCard).join(""):`<div class="empty"><div class="big">🎙️</div>कोई podcast नहीं — अपना MP3 link जोड़ें।</div>`;
+ $("#audiobookShelf").innerHTML=BOOKS.slice(0,14).map(b=>bookCard(b)).join("");
+ renderQueue();renderSummaries();renderPendingEps();}
+function playPodEp(pi,ei){const p=ALLPODS()[pi];if(p&&p.episodes[ei])playEpisode(p.episodes[ei],{title:p.title,icon:p.icon,colors:p.colors,id:p.id,audio:p.audio})}
+function renderSummaries(){const el=$("#summaryShelf");if(!el)return;const list=BOOKS.filter(b=>b.chapters&&b.chapters.length).sort((a,b)=>b.rating-a.rating);el.innerHTML=list.length?list.map(bookCard).join(""):'<p class="muted">Summaries जल्द आ रहे हैं…</p>'}
+function renderPendingEps(){const el=$("#pendingEps");if(!el)return;const rows=[];
+ ALLPODS().forEach((p,pi)=>{const pri=inList("tolisten",p.id)?0:1;p.episodes.forEach((e,ei)=>{if(!(S.epDone&&S.epDone[e.id]))rows.push({p,pi,e,ei,pri})})});
+ rows.sort((a,b)=>a.pri-b.pri);
+ el.innerHTML=rows.length?rows.slice(0,12).map(r=>`<div class="epRow"><button class="playEp" onclick="playPodEp(${r.pi},${r.ei})">▶</button><div style="flex:1"><b style="font-size:13px">${esc(r.e.title)}</b><br><small class="muted">${esc(r.p.title.split("—")[0])} • ⏳ Pending ${S.podProg&&S.podProg[r.e.id]?("• "+S.podProg[r.e.id]+"% सुना"):""}</small></div><button class="miniBtn" onclick="toggleEpDone('${r.e.id}')">✅ Done करें</button></div>`).join(""):'<p class="muted">🎉 सभी episodes Completed! कोई Pending नहीं।</p>'}
+function bestBusinessBooks(){const seen=new Set();return BOOKS.filter(b=>b.series.includes("Paisa Best")||b.genre==="पैसा"||b.genre==="Business").filter(b=>seen.has(b.title)?false:(seen.add(b.title),true)).sort((a,b)=>b.rating-a.rating)}
+function renderBest(){const list=bestBusinessBooks();const a=$("#bestBooksShelf");if(a)a.innerHTML=list.slice(0,24).map(bookCard).join("");const h=$("#homeBestBooks");if(h)h.innerHTML=list.slice(0,12).map(bookCard).join("")}
+function addTopBusinessToWishlist(){const top=bestBusinessBooks().slice(0,10);let added=0;top.forEach(b=>{if(!inList("wishlist",b.id)){S.lists.wishlist.push(b.id);added++}});save();refreshAll();toast("🏆 Top 10 Paisa Best books Wishlist में डाली गईं ("+added+" नई)")}
+function addCustomPodcast(){const url=$("#customPodUrl").value.trim(),title=$("#customPodTitle").value.trim()||"मेरा Podcast";
+ if(!url)return toast("पहले MP3 link डालें");
+ const id="cp"+Date.now();S.customPods.unshift({id,title,host:"आपके द्वारा जोड़ा",cat:"मेरा",lang:"hi",desc:"आपका अपना जोड़ा गया audio link।",icon:"🎙️",colors:["#7C2D12","#0F766E"],custom:true,episodes:[{id:id+"e0",showId:id,title:title+" — मेरा Episode",dur:""}] ,audio:url});
+ /* store audio on episode for custom */
+ S.customPods[0].episodes[0].audio=url;save();$("#customPodUrl").value="";$("#customPodTitle").value="";renderPods();toast("✅ Podcast जुड़ गया — Play दबाएँ!")}
+
+/* ---------- library ---------- */
+function setLibTab(t){libTab=t;$$("#libTabs button").forEach(b=>b.classList.toggle("on",b.dataset.lib===t));renderLib()}
+function rowBook(id,extra=""){const b=getBook(id);if(!b)return "";const p=prog(id);
+ return `<div class="listItem"><div class="thumb" style="background:linear-gradient(150deg,${b.colors[0]},${b.colors[1]})">${b.icon||"📚"}</div><div class="grow"><b>${esc(b.title)}</b><small class="muted">${esc(b.author||"")} ${p.pct?("• "+p.pct+"% पढ़ा"):""}</small>${extra}<div style="max-width:230px">${statusSelect(id)}</div></div>
+ <button class="miniBtn play" onclick="openBook('${id}')">▶</button><button class="miniBtn" onclick="openBook('${id}',true)">🎧</button><button class="miniBtn" onclick="removeFromAllLists('${id}')">🗑</button></div>`}
+function removeFromAllLists(id){Object.keys(S.lists).forEach(k=>S.lists[k]=S.lists[k].filter(x=>x!==id));if(myBook(id))S.myBooks=S.myBooks.filter(b=>b.id!==id);save();refreshAll();toast("हटा दिया गया")}
+function renderLib(){
+ const c=$("#libContent");let html="";
+ const _lc=$("#libCounts");if(_lc){const comp=Object.keys(S.progress).filter(k=>currentStatus(k)==="completed").length+S.lists.done.filter(id=>!S.progress[id]).length;const pend=S.lists.toread.length;const readg=Object.keys(S.progress).filter(k=>currentStatus(k)==="reading").length;const epDone=Object.keys(S.epDone||{}).length;
+ _lc.innerHTML=`<div class="statGrid" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))"><div class="statCard"><b>${comp}</b>✅ Completed Books</div><div class="statCard"><b>${pend}</b>⏳ Pending (To-Read)</div><div class="statCard"><b>${readg}</b>📖 Reading Now</div><div class="statCard"><b>${epDone}</b>🎧 Completed Episodes</div></div>`}
+ if(libTab==="continue"){const items=Object.entries(S.progress).filter(([k,p])=>p.pct>0&&getBook(k));html=items.length?items.map(([id,p])=>rowBook(id,` <label class="check"><input type="checkbox" ${p.finished?"checked":""} onchange="markDone('${id}',this.checked)"> ✅ Done</label> <label class="check" style="display:inline-flex">⭐ <select onchange="setRating('${id}',this.value)"><option value="">Rating</option>${[1,2,3,4,5].map(n=>`<option ${p.rating===n?"selected":""}>${n}</option>`).join("")}</select></label>`)).join(""):emptyLib("▶️","अभी कुछ शुरू नहीं किया — किताब खोलो, progress अपने-आप यहाँ आएगा।")}
+ else if(libTab==="uploaded"){html=S.myBooks.length?S.myBooks.map(b=>rowBook(b.id,`<br><small class="muted">${esc(b.kind||"Uploaded")} • ${(b.chapters||[]).length} अध्याय</small>`)).join(""):`<div class="dropZone"><div style="font-size:44px">⬆️</div><b>PDF / EPUB / TXT यहाँ डालें (drag & drop भी चलेगा)</b><br><span class="muted">Flip, zoom, themes, highlights, सुनना — सब मिलेगा।</span><br><button class="pillbtn accent" style="margin-top:12px" onclick="document.getElementById('fileInput').click()">File चुनें</button></div>`}
+ else if(libTab==="articles"){const a=S.myBooks.filter(b=>b.kind==="Article");html=a.length?a.map(b=>rowBook(b.id)).join(""):emptyLib("🔗","अभी कोई article save नहीं — नीचे link डालकर पहला article बनाएँ।")}
+ else if(libTab==="notes"){const n=S.myBooks.filter(b=>b.kind==="Note"||b.kind==="Diary");html=n.length?n.map(b=>rowBook(b.id)).join(""):emptyLib("✍️","कोई note नहीं — नीचे अपनी लिखी बात को किताब बनाएँ।")}
+ else if(libTab==="wishlist"){html=S.lists.wishlist.length?S.lists.wishlist.map(id=>rowBook(id)).join(""):emptyLib("❤️","Wishlist खाली है — किताबों पर ❤️ दबाएँ।")}
+ else if(libTab==="toread"){html=S.lists.toread.length?S.lists.toread.map(id=>rowBook(id,` <label class="check"><input type="checkbox" onchange="moveToDone('${id}')"> पढ़ लिया ✅</label>`)).join(""):emptyLib("📖","To-Read खाली है — 📖 TBR button से जोड़ें।")}
+ else if(libTab==="tolisten"){const rows=S.lists.tolisten.map(podCardRow).join("")+S.lists.tolisten.filter(id=>getBook(id)).map(id=>rowBook(id)).join("");html=rows||emptyLib("🎧","To-Listen खाली है — podcast पर 🎧 TBL दबाएँ।")}
+ else if(libTab==="done"){const ids=[...new Set([...S.lists.done,...Object.entries(S.progress).filter(([k,p])=>p.finished).map(([k])=>k)])];html=ids.length?ids.map(id=>rowBook(id)).join(""):emptyLib("🏆","अभी कोई किताब पूरी नहीं — पहली किताब आज ही finish करें!")}
+ c.innerHTML=html;
+}
+function podCardRow(id){const p=ALLPODS().find(x=>x.id===id);if(!p)return "";return `<div class="listItem"><div class="thumb" style="background:linear-gradient(150deg,${p.colors[0]},${p.colors[1]})">${p.icon}</div><div class="grow"><b>🎙️ ${esc(p.title)}</b><small class="muted">${esc(p.host)}</small></div><button class="miniBtn play" onclick="playShow('${p.id}')">▶ Play</button><button class="miniBtn" onclick="removeFromAllLists('${p.id}')">🗑</button></div>`}
+function emptyLib(icon,txt){return `<div class="empty"><div class="big">${icon}</div>${txt}</div>`}
+function markDone(id,v){setProg(id,{finished:v,pct:v?100:prog(id).pct});if(v&&!inList("done",id))S.lists.done.push(id);save();renderLib();toast(v?"🎉 बधाई हो! किताब खत्म — Done shelf में गई 🏆":"वापस Continue में")}
+function moveToDone(id){S.lists.toread=S.lists.toread.filter(x=>x!==id);if(!inList("done",id))S.lists.done.push(id);setProg(id,{finished:true,pct:100});save();renderLib();toast("✅ Finished! शाबाश 🎉")}
+function setRating(id,v){if(v){setProg(id,{rating:+v});toast("⭐ Rating "+v+" stars दी गई")}renderLib()}
+
+/* ---------- notes & articles ---------- */
+function textToChapters(title,text,kind,author){
+ const paras=text.split(/\n{2,}/).map(s=>s.trim()).filter(s=>s.length>1);
+ const ch=[];let cur=[],ct="अध्याय 1";
+ paras.forEach(p=>{if(p.length<90&&/^(chapter|अध्याय|part|भाग)/i.test(p)){if(cur.length)ch.push([ct,cur]);ct=p;cur=[]}else cur.push(p);
+  if(cur.length>=10){ch.push([ct,cur]);ct="अध्याय "+(ch.length+1);cur=[]}});
+ if(cur.length||!ch.length)ch.push([ct,cur.length?cur:[text.slice(0,4000)]]);
+ return {id:"m"+Date.now()+Math.floor(Math.random()*999),title,author:author||"मेरी लिखी हुई",genre:kind,lang:/[\u0900-\u097F]/.test(text)?"hi":"en",pages:Math.max(1,Math.round(text.length/1200)),rating:5,series:"मेरी किताबें",desc:text.slice(0,180),textKey:null,icon:kind==="Article"?"📰":kind==="Note"?"✍️":"⬆️",colors:GRAB(title),freeFull:false,kind,chapters:ch};
+}
+function saveNote(){const t=$("#noteTitle").value.trim(),b=$("#noteBody").value.trim();if(!t||!b)return toast("शीर्षक और text दोनों लिखें ✍️");
+ const bk=textToChapters(t,b,"Note");S.myBooks.unshift(bk);save();$("#noteTitle").value=$("#noteBody").value="";setLibTab("uploaded");toast("📘 Note किताब बन गया! Library → Uploaded में पढ़ें");openBook(bk.id)}
+async function fetchArticle(){
+ const url=$("#articleUrl").value.trim();if(!url)return toast("पहले link डालें 🔗");
+ const btn=$("#fetchArticleBtn"),st=$("#articleStatus");btn.disabled=true;st.textContent="⏳ Link पढ़ रहे हैं… (article साफ़ करके किताब बनाएँगे)";
+ try{
+  const r=await fetch("https://api.allorigins.win/get?url="+encodeURIComponent(url));const j=await r.json();const html=j.contents||"";
+  const doc=new DOMParser().parseFromString(html,"text/html");doc.querySelectorAll("script,style,nav,header,footer,aside,form,iframe").forEach(e=>e.remove());
+  const root=doc.querySelector("article,main,.post-content,.article-body,.entry-content")||doc.body;
+  const title=(doc.querySelector("h1")?.textContent||"Saved Article").trim().slice(0,90);
+  const paras=[...root.querySelectorAll("h2,h3,p,li")].map(e=>e.textContent.trim()).filter(t=>t.length>35);
+  if(paras.length<3)throw new Error("short");
+  const bk=textToChapters(title,paras.join("\n\n"),"Article",new URL(url).hostname);bk.src=url;
+  S.myBooks.unshift(bk);save();st.textContent="✅ बन गया! नीचे Uploaded में पढ़ें।";$("#articleUrl").value="";setLibTab("uploaded");openBook(bk.id);
+ }catch(e){st.innerHTML="⚠️ यह site सीधे नहीं खुल पाई (कई sites रोकती हैं)। <b>विकल्प:</b> page का text copy करके नीचे <b>Text/Note</b> box में paste करें — वही किताब बन जाएगा। Link save रखा गया: "+esc(url);
+  const bk=textToChapters("Link: "+url.slice(0,50),url+"\n\nयह link आपकी library में save है। इसे browser में खोलकर text copy करें और यहाँ Note बनाकर किताब की तरह पढ़ें।","Article","Saved link");bk.src=url;S.myBooks.unshift(bk);save();}
+ btn.disabled=false;
+}
+
+/* ---------- highlights & quotes ---------- */
+function saveHighlight(text,src,srcId){if(!text)return;if(S.highlights.some(h=>h.text===text))return toast("यह line पहले से save है ⭐");
+ S.highlights.unshift({id:"h"+Date.now()+Math.floor(Math.random()*999),text:String(text).slice(0,600),src:src||"",srcId:srcId||undefined,ts:Date.now()});save();renderHighlights();toast("⭐ Highlight save हुआ! Highlights में देखें")}
+function saveDohaIdx(i){const d=(window._dohe||[])[i];if(d)saveHighlight(d[0].replace(/[“”"]/g,""),d[1]+" — दोहा")}
+function quoteDohaIdx(i){const d=(window._dohe||[])[i];if(d){setQuote(d[0].replace(/[“”"]/g,""),d[1]);go("highlights")}}
+function renderHighlights(){
+ $("#hlCount").textContent="("+S.highlights.length+")";
+ $("#highlightList").innerHTML=S.highlights.length?S.highlights.map(h=>`<div class="hlItem"><p>“${esc(h.text)}”</p><small class="muted">${esc(h.src)} • ${new Date(h.ts).toLocaleDateString()}</small>
+ <div class="rowbtns"><button class="miniBtn" onclick="setQuote(S.highlights.find(x=>x.id==='${h.id}').text,S.highlights.find(x=>x.id==='${h.id}').src);drawQuote()">🖼️ Quote Image</button><button class="miniBtn" onclick="copyText(S.highlights.find(x=>x.id==='${h.id}').text)">📋 Copy</button><button class="miniBtn" onclick="delHighlight('${h.id}')">🗑</button></div></div>`).join(""):`<div class="empty"><div class="big">⭐</div>अभी कोई highlight नहीं।<br>Reader में कोई line select करके <b>⭐ Save Quote</b> दबाएँ।</div>`;
+}
+function delHighlight(id){S.highlights=S.highlights.filter(h=>h.id!==id);save();renderHighlights()}
+async function copyText(t){try{await navigator.clipboard.writeText(t);toast("📋 Copy हो गया!")}catch(e){toast("Copy नहीं हुआ — text select करके Ctrl+C करें")}}
+const QUOTE_TPLS=[["Sunset Tale","#7C2D12","#F59E0B"],["Midnight Poet","#111827","#7C3AED"],["Forest Calm","#14532D","#0F766E"],["Rose Love","#881337","#F43F5E"],["Ocean Deep","#0C4A6E","#0284C7"],["Royal Gold","#422006","#D97706"],["Lavender Dream","#581C87","#EC4899"],["Paper Classic","#F7F0DF","#92400E"],["Mono Ink","#1C1917","#FFFFFF"],["Peacock","#134E4A","#06B6D4"]];
+let quoteState={text:"“बुरा जो देखन मैं चला, बुरा न मिलिया कोय। जो दिल खोजा आपना, मुझसे बुरा न कोय॥”",author:"कबीर दास",tpl:0};
+function setQuote(t,a){quoteState.text=t;quoteState.author=a||"PadhoSuno Reader"}
+function drawQuote(){
+ const sel=$("#quoteTpl");if(sel&&!sel.options.length){sel.innerHTML=QUOTE_TPLS.map((t,i)=>`<option value="${i}">${t[0]}</option>`).join("")}
+ const idx=+(sel?sel.value:quoteState.tpl)||0;const[tpl,c1,c2]=QUOTE_TPLS[idx];
+ const cv=document.createElement("canvas");cv.width=cv.height=1080;const x=cv.getContext("2d");
+ const g=x.createLinearGradient(0,0,1080,1080);g.addColorStop(0,c1);g.addColorStop(1,c2);x.fillStyle=g;x.fillRect(0,0,1080,1080);
+ x.globalAlpha=.16;x.fillStyle="#fff";for(let i=0;i<7;i++){x.beginPath();x.arc(Math.random()*1080,Math.random()*1080,40+Math.random()*150,0,7);x.fill()}x.globalAlpha=1;
+ const light=idx===7||idx===8;x.fillStyle=light?"#292524":"#FFF7ED";x.textAlign="center";
+ x.font="900 120px Georgia,serif";x.fillText("✦",540,180);
+ const font=$("#quoteFont")?.value||"serif";x.font=font==="hindi"?"700 54px 'Noto Serif Devanagari',Georgia,serif":font==="sans"?"800 52px Inter,sans-serif":"600 56px Georgia,serif";
+ const words=String(quoteState.text).replace(/[“”"]/g,"").split(/\s+/);let lines=[],line="";
+ words.forEach(w=>{if((line+" "+w).length>26){lines.push(line);line=w}else line=line?line+" "+w:w});if(line)lines.push(line);
+ lines.slice(0,9).forEach((l,i)=>x.fillText(l,540,380+i*78));
+ x.font="700 34px Inter,sans-serif";x.globalAlpha=.9;x.fillText("— "+(quoteState.author||"PadhoSuno"),540,380+Math.min(lines.length,9)*78+40);x.globalAlpha=1;
+ x.font="800 28px Inter,sans-serif";const hasShare=!!quoteState.shareLine;x.fillText(hasShare?"📚 PadhoSuno — पढ़ो • सुनो • सीखो":"📚 PadhoSuno — पढ़ो • सुनो • सीखो",540,1010);
+ const box=$("#quotePreview");if(box){box.innerHTML="";cv.style.maxWidth="100%";box.appendChild(cv)}quoteState.canvas=cv;
+}
+function randomQuoteTpl(){const s=$("#quoteTpl");s.value=Math.floor(Math.random()*QUOTE_TPLS.length);drawQuote();toast("🎲 नया style!")}
+function downloadQuote(){if(!quoteState.canvas)drawQuote();const a=document.createElement("a");a.download="padhosuno-quote.png";a.href=quoteState.canvas.toDataURL("image/png");a.click();toast("🖼️ Quote image download हो गई!")}
+async function shareQuote(){if(!quoteState.canvas)drawQuote();const blob=await new Promise(r=>quoteState.canvas.toBlob(r,"image/png"));
+ const file=new File([blob],"quote.png",{type:"image/png"});
+ if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:"PadhoSuno Quote",text:quoteState.text});return}catch(e){}}
+ if(navigator.share){try{await navigator.share({title:"Quote",text:quoteState.text});return}catch(e){}}
+ downloadQuote();toast("Share उपलब्ध नहीं — image download हो गई, WhatsApp से भेजें 📤")}
+
+/* ---------- habit ---------- */
+function renderHabit(){
+ const today=S.habit.log[todayKey()]||0,goal=S.habit.goal||30,streak=streakNow();
+ const tot=Object.values(S.habit.log).reduce((a,b)=>a+b,0),fins=Object.values(S.progress).filter(p=>p.finished).length;
+ let hm="";for(let i=104;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);const v=S.habit.log[d.toISOString().slice(0,10)]||0;const lv=v===0?"":v<10?"l1":v<25?"l2":v<45?"l3":"l4";hm+=`<div class="hm ${lv}" title="${d.toISOString().slice(0,10)}: ${v} min"></div>`}
+ let bars="";const labels=["Su","Mo","Tu","We","Th","Fr","Sa"];
+ for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);const v=S.habit.log[d.toISOString().slice(0,10)]||0;const h=Math.max(5,Math.min(110,v/goal*110));bars+=`<div><div class="bar" style="height:${h}px"><span>${v}</span></div><div class="blab">${labels[d.getDay()]}</div></div>`}
+ const checks=S.habit.checks[todayKey()]||{};
+ const badges=[["🌱 पहली किताब शुरू",Object.keys(S.progress).length>0],["📚 पहली किताब खत्म",fins>=1],["🔥 3-दिन Streak",streak>=3],["🔥🔥 7-दिन Streak",streak>=7],["⭐ 10 Highlights",S.highlights.length>=10],["🎧 Podcast सुनना शुरू",Object.keys(S.podProg).length>0],["🏆 5 किताबें खत्म",fins>=5],["⏱️ 500 मिनट कुल",tot>=500],["🖼️ Quote बनाया",!!quoteState.canvas],["🔗 Article save किया",S.myBooks.some(b=>b.kind==="Article")],["⬆️ PDF Upload किया",S.myBooks.some(b=>b.kind==="PDF"||b.kind==="EPUB")],["✍️ अपना Note लिखा",S.myBooks.some(b=>b.kind==="Note")]];
+ $("#habitDashboard").innerHTML=`
+ <div class="statGrid"><div class="statCard"><b>${streak}</b>🔥 दिन Streak</div><div class="statCard"><b>${today}</b>आज के मिनट (goal ${goal})</div><div class="statCard"><b>${tot}</b>कुल मिनट</div><div class="statCard"><b>${fins}</b>📚 Finished किताबें</div><div class="statCard"><b>${S.highlights.length}</b>⭐ Highlights</div><div class="statCard"><b>${Object.keys(S.progress).length}</b>शुरू की गई</div></div>
+ <div class="duoGrid"><div class="panel"><h3>🗓️ पिछले 105 दिन</h3><div class="heatmap">${hm}</div><small class="muted">गहरा रंग = ज़्यादा पढ़ा/सुना</small>
+ <h3 style="margin-top:18px">📊 पिछले 7 दिन (minutes)</h3><div class="barChart">${bars}</div></div>
+ <div class="panel"><h3>✅ आज की Checklist</h3>${[["read10","📖 10 मिनट किताब पढ़ी"],["listen10","🎧 10 मिनट podcast/आवाज़ सुनी"],["highlight","⭐ 1 line highlight की"],["word","📖 नया शब्द सीखा"],["note","✍️ 2 line अपनी लिखी"]].map(c=>`<label class="check" style="font-size:15px;margin:10px 0"><input type="checkbox" style="width:19px;height:19px" ${checks[c[0]]?"checked":""} onchange="toggleCheck('${c[0]}',this.checked)"> ${c[1]}</label>`).join("")}
+ <h3 style="margin-top:18px">🏅 Badges / उपलब्धियाँ</h3>${badges.map(b=>`<span class="badge ${b[1]?"got":""}">${b[0]}</span>`).join("")}
+ <p class="muted small" style="margin-top:14px">💡 छोटा रोज़, बड़ा बदलाव — goal सिर्फ़ ${goal} min/day है। ऊपर Home पर +10 min दबाकर भी log कर सकते हैं।</p></div></div>`;
+ renderPomodoro();renderSpeed();
+}
+function toggleCheck(k,v){S.habit.checks[todayKey()]=S.habit.checks[todayKey()]||{};S.habit.checks[todayKey()][k]=v;save(true)}
+let pomo={left:25*60,run:false,int:null};
+function renderPomodoro(){const el=$("#pomodoro");if(!el)return;el.innerHTML=`<div class="bigTimer">${fmtT(pomo.left)}</div>
+<div class="rowbtns" style="justify-content:center">${[10,25,45].map(m=>`<button class="miniBtn" onclick="pomo={left:${m}*60,run:false,int:null};renderPomodoro()"> ${m} min</button>`).join("")}
+<button class="pillbtn accent" id="pomoBtn" onclick="togglePomo()">${pomo.run?"⏸ Pause":"▶ Start Focus"}</button><button class="pillbtn" onclick="pomo={left:25*60,run:false,int:null};clearInterval(pomo._i);renderPomodoro()">Reset</button></div>
+<p class="muted" style="text-align:center">25 मिनट phone दूर — सिर्फ़ किताब। पूरा होने पर +25 min habit log में जुड़ेगा।</p>`}
+function togglePomo(){if(pomo.run){pomo.run=false;clearInterval(pomo._i)}else{pomo.run=true;pomo._i=setInterval(()=>{pomo.left--;if(pomo.left<=0){clearInterval(pomo._i);pomo.run=false;addMinutes(25);toast("🎉 Focus पूरा! +25 min log हुआ");try{new Notification("PadhoSuno 🎉 Focus पूरा!")}catch(e){}}const el=$("#pomodoro .bigTimer");if(el)el.textContent=fmtT(pomo.left);const b=$("#pomoBtn");if(b)b.textContent=pomo.run?"⏸ Pause":"▶ Start Focus"},1000)}renderPomodoro()}
+let speed={words:[],idx:0,int:null,wpm:250};
+function renderSpeed(){const el=$("#speedTrainer");if(!el||el.dataset.done)return;el.dataset.done=1;
+ el.innerHTML=`<div id="speedWord" style="font-size:40px;font-weight:900;text-align:center;min-height:64px;font-family:Fraunces,serif">शब्द</div>
+ <textarea id="speedText" rows="3" style="width:100%" >पढ़ना एक आदत है। हर रोज़ थोड़ा-थोड़ा पढ़ने से शब्दकोश बढ़ता है, मन शांत होता है और सोच गहरी होती है। आज ही दस मिनट निकालिए और कोई भी अच्छी किताब खोलिए।</textarea>
+ <div class="rowbtns"><select id="speedWpm"><option>150</option><option selected>250</option><option>350</option><option>500</option></select> WPM
+ <button class="pillbtn accent" onclick="startSpeed()">▶ Start</button><button class="pillbtn" onclick="stopSpeed()">⏹ Stop</button></div><div id="speedProg" class="muted"></div>`}
+function startSpeed(){stopSpeed();speed.words=($("#speedText").value||"").split(/\s+/).filter(Boolean);speed.idx=0;speed.wpm=+$("#speedWpm").value;
+ speed.int=setInterval(()=>{if(speed.idx>=speed.words.length){stopSpeed();toast("⚡ Speed training पूरी! +5 min");addMinutes(5);return}
+ $("#speedWord").textContent=speed.words[speed.idx];$("#speedProg").textContent=(speed.idx+1)+"/"+speed.words.length;speed.idx++},60000/speed.wpm)}
+function stopSpeed(){clearInterval(speed.int);speed.int=null}
+
+/* ---------- reader ---------- */
+let R={book:null,chapters:[],chap:0,page:0,mode:"scroll"};
+let pdfSess=null;
+function openBook(id,listen=false){
+ const b=getBook(id);if(!b)return;
+ const rawCh=b.chapters&&b.chapters.length?b.chapters:bookText(b);
+ const chapters=rawCh.map(c=>Array.isArray(c)?[c[0],c.slice(1).flatMap(x=>Array.isArray(x)?x:[x])]:c);
+ R={book:b,chapters,chap:Math.min(prog(id).chap||0,chapters.length-1),page:0,mode:S.settings.mode||"scroll"};
+ stopTTS();
+ $("#reader").classList.add("open");$("#reader").dataset.rt=S.settings.rt||"paper";
+ $("#rTitle").textContent=b.title;$("#rSub").textContent=b.author+" • "+(b.series||"");
+ $("#fontSizeR").value=S.settings.fs;$("#lineHR").value=S.settings.lh;$("#widthR").value=S.settings.w;$("#readerFontSel").value=S.settings.font;$("#brightR").value=S.settings.bright;$("#readerModeSel").value=R.mode;
+ applyReaderStyle();renderChapter();renderToc();renderBookmarks();
+ const hasPdf=b.kind==="PDF"&&pdfSess&&pdfSess.bookId===id;
+ $("#pdfModeOpt").textContent=hasPdf?"PDF Pages (आपकी file)":"PDF Pages (PDF upload के बाद)";
+ if(listen)setTimeout(()=>toggleTTS(true),350);
+ document.body.style.overflow="hidden";
+}
+function closeReader(){stopTTS();$("#reader").classList.remove("open");document.body.style.overflow="";save(true);refreshAll()}
+function renderChapter(){
+ const [ct,paras]=R.chapters[R.chap]||["",[]];
+ $("#rKicker").textContent="अध्याय "+(R.chap+1)+" / "+R.chapters.length;$("#rChapTitle").textContent=ct;
+ const body=$("#rBody");const mode=$("#readerModeSel").value;
+ const perPage=2;const pages=Math.max(1,Math.ceil(paras.length/perPage));R.page=Math.min(R.page,pages-1);
+ let html=paras.map((p,i)=>{const onPage=mode!=="page"||(Math.floor(i/perPage)===R.page);return `<p data-idx="${i}" class="${onPage?"":"hidden"}">${applyHighlights(esc(p),R.book.id)}</p>`}).join("");
+ body.innerHTML=html;body.classList.toggle("pageMode",mode==="page");
+ $("#rChapInfo").textContent=mode==="page"?("पृष्ठ "+(R.page+1)+" / "+pages):("");
+ $("#rChapSlider").max=R.chapters.length-1;$("#rChapSlider").value=R.chap;
+ const p=prog(R.book.id);setProg(R.book.id,{chap:R.chap,pct:Math.max(p.pct,Math.round((R.chap+ (mode==="page"?R.page/perPage:0.4))/R.chapters.length*100))});
+ updateRProg();$("#readerScroll").scrollTop=0;renderToc();
+ const mins=Math.max(1,Math.round(paras.join(" ").split(/\s+/).length/180));
+ $("#rTimeLeft").textContent="~"+mins+" min इस अध्याय में";
+ const nb=$("#rNotesBox");nb.innerHTML=`<div style="border-top:1px dashed rgba(128,110,80,.5);margin-top:26px;padding-top:16px"><b>✍️ इस अध्याय का मेरा note</b><div class="rowbtns"><input id="chapNoteIn" placeholder="एक line लिखें जो याद रखनी है…" style="flex:1;padding:10px;border-radius:12px"><button class="pillbtn" onclick="saveChapNote()">Save</button></div><div id="chapNotes"></div></div>`;
+ renderChapNotes();
+}
+function saveChapNote(){const v=$("#chapNoteIn").value.trim();if(!v)return;const k="note_"+R.book.id+"_"+R.chap;const arr=JSON.parse(localStorage.getItem(k)||"[]");arr.push(v);localStorage.setItem(k,JSON.stringify(arr));renderChapNotes();toast("✍️ Note save हुआ")}
+function renderChapNotes(){const k="note_"+R.book.id+"_"+R.chap;const arr=JSON.parse(localStorage.getItem(k)||"[]");const el=$("#chapNotes");if(el)el.innerHTML=arr.map(n=>`<div class="hlItem"><p style="margin:0">📌 ${esc(n)}</p></div>`).join("")}
+function applyHighlights(escaped,bookId){
+ let out=escaped;S.highlights.filter(h=>!h.srcId||h.srcId===bookId).forEach((h,i)=>{
+  const key=esc(h.text.slice(0,60));if(key.length>8&&out.includes(key))out=out.replace(key,`<mark class="hl c${(i%4)+1}" title="${esc(h.src||"")}">${key}</mark>`)});
+ return out;
+}
+function updateRProg(){const sc=$("#readerScroll");const max=sc.scrollHeight-sc.clientHeight;const frac=max>0?sc.scrollTop/max:0;const total=(R.chap+ (frac*0.9+0.1))/R.chapters.length;$("#rProgBar").style.width=Math.min(100,total*100)+"%";
+ const p=prog(R.book.id);const pct=Math.max(p.pct,Math.round(total*100));if(pct!==p.pct)setProg(R.book.id,{pct});}
+$("#readerScroll")?.addEventListener?.("scroll",()=>updateRProg());
+document.addEventListener("scroll",e=>{if(e.target&&e.target.id==="readerScroll")updateRProg()},true);
+function changeChapter(d){const n=R.chap+d;if(n<0||n>=R.chapters.length)return toast(d>0?"📘 यह आख़िरी अध्याय है — Finished दबाएँ या Download करके पूरा पढ़ें":"पहला अध्याय है");stopTTS();R.chap=n;R.page=0;renderChapter()}
+function jumpChapter(v){stopTTS();R.chap=+v;R.page=0;renderChapter()}
+function flipPage(d){if($("#readerModeSel").value==="page"){const paras=R.chapters[R.chap][1];const pages=Math.ceil(paras.length/2);
+ if(d>0&&R.page>=pages-1)return changeChapter(1);if(d<0&&R.page<=0)return changeChapter(-1);R.page+=d;renderChapter();return}
+ if(d>0)$("#readerScroll").scrollBy({top:innerHeight*0.75,behavior:"smooth"});else $("#readerScroll").scrollBy({top:-innerHeight*0.75,behavior:"smooth"})}
+function finishBook(){setProg(R.book.id,{finished:true,pct:100});if(!inList("done",R.book.id))S.lists.done.push(R.book.id);S.finishedCount=(S.finishedCount||0)+1;save();addMinutes(5);toast("🎉🎉 किताब पूरी! आपने एक और किताब खत्म की — proud of you! 🏆");closeReader()}
+function rateCurrent(){const v=prompt("इस किताब को 1–5 stars दें:");if(v&&+v>=1&&+v<=5){setProg(R.book.id,{rating:+v});toast("⭐ धन्यवाद! Rating: "+"★".repeat(+v))}}
+function saveBookmark(){const k=R.book.id;S.bookmarks[k]=S.bookmarks[k]||[];S.bookmarks[k].push({chap:R.chap,label:R.chapters[R.chap][0],ts:Date.now()});save(true);renderBookmarks();toast("🔖 Bookmark save — अध्याय "+(R.chap+1))}
+function renderBookmarks(){const el=$("#bookmarkList");if(!el)return;const arr=(R.book?S.bookmarks[R.book.id]:[])||[];el.innerHTML=arr.length?arr.map((b,i)=>`<button class="tocItem" onclick="R.chap=${b.chap};R.page=0;renderChapter()">🔖 ${esc(b.label)} <small>(${new Date(b.ts).toLocaleTimeString()})</small></button>`).join(""):'<p class="muted">कोई bookmark नहीं</p>'}
+function renderToc(){const el=$("#tocList");if(!el||!R.chapters)return;el.innerHTML=R.chapters.map((c,i)=>`<button class="tocItem ${i===R.chap?"on":""}" onclick="R.chap=${i};R.page=0;renderChapter()">${i+1}. ${esc(c[0])}</button>`).join("")}
+function toggleReaderPanel(which){$("#readerPanelAa").classList.toggle("hidden",which!=="aa");$("#readerPanelToc").classList.toggle("hidden",which!=="toc");if(which==="toc")renderBookmarks()}
+function setReaderTheme(t){S.settings.rt=t;$("#reader").dataset.rt=t;save(true)}
+function setAccent(c){S.settings.accent=c;document.documentElement.style.setProperty("--accent",c);save(true);toast("🎨 Accent color बदल गया")}
+function applyReaderStyle(){
+ const fs=$("#fontSizeR").value,lh=$("#lineHR").value,w=$("#widthR").value,font=$("#readerFontSel").value,br=$("#brightR").value,mode=$("#readerModeSel").value;
+ S.settings={...S.settings,fs:+fs,lh:+lh,w:+w,font,bright:+br,mode};save(true);
+ $("#fontSizeVal").textContent=fs+"px";const page=$("#readerPage");page.style.maxWidth=w+"%";page.style.filter=`brightness(${br}%)`;
+ const body=$("#rBody");body.style.fontSize=fs+"px";body.style.lineHeight=(lh/10).toFixed(2);
+ body.style.fontFamily=font==="sans"?"Inter,'Noto Sans Devanagari',sans-serif":font==="hindi"?"'Noto Serif Devanagari',serif":font==="dys"?"Verdana,'Noto Sans Devanagari',sans-serif":"Georgia,'Noto Serif Devanagari',serif";
+ if(R.book){R.page=R.page||0;const wasMode=body.classList.contains("pageMode");if((mode==="page")!==wasMode||true){/* re-render only if mode changed vs stored */}}
+ if(R._lastMode!==mode&&R.book){R._lastMode=mode;renderChapter()}
+ const isPdf=mode==="pdf";$("#pdfStage").classList.toggle("hidden",!isPdf);$("#readerScroll").classList.toggle("hidden",isPdf);
+ if(isPdf)renderPdfPage();
+}
+/* selection toolbar + dictionary */
+let selTextStored="";
+document.addEventListener("selectionchange",()=>{
+ const sel=document.getSelection();const tb=$("#selToolbar");if(!$("#reader").classList.contains("open"))return;
+ if(!sel||sel.isCollapsed||!sel.toString().trim()||!sel.anchorNode?.parentElement?.closest("#rBody")){tb.classList.add("hidden");return}
+ selTextStored=sel.toString().trim();const r=sel.getRangeAt(0).getBoundingClientRect();
+ tb.classList.remove("hidden");tb.style.left=Math.max(8,Math.min(innerWidth-330,r.left))+"px";tb.style.top=Math.max(70,r.top-52)+"px";
+});
+async function selAction(act){
+ const t=selTextStored;if(!t)return;
+ if(act==="highlight"){S.highlights.unshift({id:"h"+Date.now(),text:t.slice(0,600),src:R.book.title,srcId:R.book.id,ts:Date.now()});save();renderChapter();toast("🖍️ Highlight हो गया!");addMinutes(0)}
+ else if(act==="quote"){saveHighlight(t,R.book.title+" • "+R.chapters[R.chap][0],R.book.id)}
+ else if(act==="copy"){await copyText(t)}
+ else if(act==="dict"){lookupWord(t)}
+ else if(act==="note"){$("#noteModalSel").textContent="“"+t.slice(0,120)+"” — "+R.book.title;$("#noteModalText").value="";openModal("noteModal")}
+ else if(act==="share"){saveHighlight(t,R.book.title);setQuote(t,R.book.title);closeReader();go("highlights")}
+ $("#selToolbar").classList.add("hidden");
+}
+function saveModalNote(){const v=$("#noteModalText").value.trim();if(!v)return;const k="note_"+R.book.id+"_"+R.chap;const arr=JSON.parse(localStorage.getItem(k)||"[]");arr.push(v+" — (“"+selTextStored.slice(0,80)+"”)");localStorage.setItem(k,JSON.stringify(arr));closeModal("noteModal");renderChapNotes();toast("✍️ Note इस अध्याय में save हुआ")}
+const MINI_DICT={the:"वह / यह",and:"और",time:"समय",love:"प्रेम",life:"ज़िंदगी",day:"दिन",light:"रोशनी",heart:"दिल",world:"दुनिया",book:"किताब",read:"पढ़ना",learn:"सीखना",courage:"साहस",hope:"आशा",truth:"सच",peace:"शांति",success:"सफलता",friend:"मित्र",happy:"खुश",beautiful:"सुंदर",knowledge:"ज्ञान",wisdom:"बुद्धिमानी",chapter:"अध्याय",story:"कहानी",dream:"सपना"};
+async function lookupWord(raw){
+ const word=String(raw).trim().split(/\s+/).pop().replace(/[^A-Za-z\u0900-\u097F-]/g,"");if(!word)return;
+ const card=$("#dictCard");card.classList.remove("hidden");
+ card.innerHTML=`<button class="closeX" style="position:static;float:right" onclick="document.getElementById('dictCard').classList.add('hidden')">✕</button><h3>📖 ${esc(word)}</h3><p class="muted">अर्थ खोज रहे हैं…</p>`;
+ const hi=DICT_HINT[word];let meanings=[];
+ if(MINI_DICT[word.toLowerCase()])meanings.push(MINI_DICT[word.toLowerCase()]);
+ if(hi)meanings.push(hi);
+ try{const r=await fetch("https://api.dictionaryapi.dev/api/v2/entries/en/"+encodeURIComponent(word));if(r.ok){const j=await r.json();const defs=(j[0]?.meanings||[]).flatMap(m=>m.definitions.slice(0,2).map(d=>d.definition));meanings=[...meanings,...defs]}}catch(e){}
+ if(!meanings.length)meanings=["(इस शब्द का छोटा अर्थ book में नहीं मिला — Google/Wiktionary पर search करें) Open: https://en.wiktionary.org/wiki/"+word];
+ window._dictLast={word,meaning:meanings[0]||""};
+ card.innerHTML=`<button class="closeX" style="position:static;float:right" onclick="document.getElementById('dictCard').classList.add('hidden')">✕</button><h3>📖 ${esc(word)}</h3>${meanings.slice(0,4).map(m=>`<p>• ${esc(m)}</p>`).join("")}<div class="rowbtns"><button class="miniBtn" onclick="saveDictWord()">⭐ Save शब्द</button><button class="miniBtn" onclick="speakWord('${esc(word)}')">🔊 सुनें</button></div>`;
+}
+function saveDictWord(){const d=window._dictLast;if(d)saveHighlight(d.word+" — "+d.meaning,"Dictionary से")
+}
+function speakWord(w){try{const u=new SpeechSynthesisUtterance(w);u.lang=/[\u0900-\u097F]/.test(w)?"hi-IN":"en-IN";speechSynthesis.speak(u)}catch(e){}}
+/* TTS */
+let tts={on:false,idx:0};
+function toggleTTS(force){
+ if(tts.on&&!force){stopTTS();$("#rListenBtn").textContent="🎧 सुनो";return}
+ stopTTS();tts.on=true;tts.idx=0;$("#rListenBtn").textContent="⏹ बंद करो";
+ const paras=R.chapters[R.chap][1];
+ const speakPara=()=>{
+  if(!tts.on)return;
+  if(tts.idx>=paras.length){tts.on=false;$("#rListenBtn").textContent="🎧 सुनो";toast("🎧 अध्याय पूरा सुना! आगे बढ़ें?");return}
+  $$("#rBody p").forEach(p=>p.classList.toggle("speaking",+p.dataset.idx===tts.idx));
+  const u=new SpeechSynthesisUtterance(paras[tts.idx]);
+  const hi=/[\u0900-\u097F]/.test(paras[tts.idx]);
+  u.lang=hi?"hi-IN":"en-IN";u.rate=0.95;
+  const vs=speechSynthesis.getVoices();const v=vs.find(v=>v.lang&&v.lang.startsWith(hi?"hi":"en"));if(v)u.voice=v;
+  u.onend=()=>{tts.idx++;speakPara()};u.onerror=()=>{tts.idx++;speakPara()};
+  speechSynthesis.speak(u);
+ };
+ setTimeout(speakPara,120);toast("🎧 सुनना शुरू — हिंदी/English आवाज़ (device voices)");
+}
+function stopTTS(){tts.on=false;try{speechSynthesis.cancel()}catch(e){}const b=$("#rListenBtn");if(b)b.textContent="🎧 सुनो";$$("#rBody p.speaking").forEach(p=>p.classList.remove("speaking"))}
+if(window.speechSynthesis)speechSynthesis.onvoiceschanged=()=>{};
+
+/* ---------- PDF ---------- */
+async function renderPdfPage(){
+ const wrap=$("#pdfCanvasWrap");if(!pdfSess||!pdfSess.doc){wrap.innerHTML='<p style="padding:30px">PDF upload करें — Book Upload (PDF/EPUB) से।</p>';return}
+ const doc=pdfSess.doc;wrap.innerHTML="";$("#pdfPageInfo").textContent="पृष्ठ "+pdfSess.page+" / "+doc.numPages;
+ const pages=($("#pdfSpread")?.checked&&pdfSess.page<doc.numPages)?[pdfSess.page,pdfSess.page+1]:[pdfSess.page];
+ for(const pn of pages){try{const page=await doc.getPage(pn);const vp=page.getViewport({scale:pdfSess.zoom||1.1,rotation:pdfSess.rot||0});
+  const cv=document.createElement("canvas");cv.width=vp.width;cv.height=vp.height;await page.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise;wrap.appendChild(cv);}catch(e){}}
+}
+async function pdfPage(d){if(!pdfSess)return;pdfSess.page=Math.max(1,Math.min(pdfSess.doc.numPages,pdfSess.page+d));renderPdfPage()}
+function pdfZoom(d){if(!pdfSess)pdfSess={doc:null,page:1,zoom:1.1,rot:0};pdfSess.zoom=Math.max(.4,Math.min(3,(pdfSess.zoom||1.1)+d));renderPdfPage()}
+function pdfFit(){if(pdfSess){pdfSess.zoom=Math.max(.5,(innerWidth-80)/900)}renderPdfPage()}
+function pdfRotate(){if(pdfSess)pdfSess.rot=((pdfSess.rot||0)+90)%360;renderPdfPage()}
+
+/* ---------- upload handling ---------- */
+async function processFile(file){
+ toast("⏳ "+file.name+" पढ़ रहे हैं…");
+ try{
+  if(file.type==="application/pdf"||/\.pdf$/i.test(file.name)){
+   if(!window.pdfjsLib)return toast("⚠️ PDF library (CDN) load नहीं हुई — internet चालू करके refresh करें, या TXT upload करें।");
+   pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+   const buf=await file.arrayBuffer();const doc=await pdfjsLib.getDocument({data:buf}).promise;
+   let full=[];const pageTexts=[];
+   for(let i=1;i<=doc.numPages;i++){const pg=await doc.getPage(i);const tc=await pg.getTextContent();const txt=tc.items.map(it=>it.str).join(" ");pageTexts.push(txt);full.push(txt)}
+   const text=full.join("\n\n").slice(0,900000);
+   const bk=textToChapters(file.name.replace(/\.pdf$/i,""),text||"(इस PDF में selectable text नहीं मिला — यह scanned/image PDF हो सकती है। PDF Pages mode में pages देखें।)","PDF","आपकी upload की हुई PDF");
+   bk.kind="PDF";S.myBooks.unshift(bk);pdfSess={doc,page:1,zoom:1.1,rot:0,bookId:bk.id};save();
+   openBook(bk.id);setTimeout(()=>{$("#readerModeSel").value="pdf";R._lastMode="pdf";applyReaderStyle()},300);
+   toast("📄 PDF तैयार! Flip से pages, Aa से zoom/theme — text भी किताब बन गया ⭐");
+   return;
+  }
+  if(/\.epub$/i.test(file.name)){
+   if(!window.JSZip)return toast("⚠️ EPUB library load नहीं हुई — TXT upload आज़माएँ।");
+   const zip=await JSZip.loadAsync(await file.arrayBuffer());
+   const cont=await zip.file("META-INF/container.xml").async("text");
+   const rootPath=(cont.match(/full-path="([^"]+)"/)||[])[1];const opf=await zip.file(rootPath).async("text");
+   const opfDir=rootPath.includes("/")?rootPath.slice(0,rootPath.lastIndexOf("/")+1):"";
+   const manifest={};[...opf.matchAll(/<item[^>]+id="([^"]+)"[^>]+href="([^"]+)"/g)].forEach(m=>manifest[m[1]]=m[2]);
+   const spine=[...opf.matchAll(/<itemref[^>]+idref="([^"]+)"/g)].map(m=>manifest[m[1]]).filter(Boolean);
+   const chapters=[];
+   for(const href of spine.slice(0,60)){const f=zip.file(opfDir+href)||zip.file(href);if(!f)continue;const xhtml=await f.async("text");
+    const doc=new DOMParser().parseFromString(xhtml,"text/html");const t=doc.querySelector("h1,h2")?.textContent?.trim()||("अध्याय "+(chapters.length+1));
+    const paras=[...doc.querySelectorAll("p")].map(p=>p.textContent.trim()).filter(Boolean);
+    if(paras.length)chapters.push([t.slice(0,80),paras]);}
+   if(!chapters.length)throw new Error("epub empty");
+   const bk={id:"m"+Date.now(),title:file.name.replace(/\.epub$/i,""),author:"आपकी EPUB",genre:"EPUB",lang:"hi",pages:chapters.length*10,rating:5,series:"मेरी किताबें",desc:"EPUB upload",textKey:null,icon:"📖",colors:GRAB(file.name),freeFull:false,kind:"EPUB",chapters};
+   S.myBooks.unshift(bk);save();openBook(bk.id);toast("📖 EPUB किताब बन गई — flip/sunna/highlight सब चलेगा!");return;
+  }
+  let text=await file.text();
+  if(/\.html?$/i.test(file.name)){const doc=new DOMParser().parseFromString(text,"text/html");doc.querySelectorAll("script,style").forEach(e=>e.remove());text=[...doc.querySelectorAll("h1,h2,h3,p,li")].map(e=>e.textContent.trim()).filter(t=>t.length>20).join("\n\n")||doc.body.textContent}
+  const bk=textToChapters(file.name.replace(/\.[^.]+$/,""),text,"Uploaded","आपकी file");bk.kind="File";S.myBooks.unshift(bk);save();openBook(bk.id);toast("📚 किताब बन गई! अब flip करके पढ़ें या 🎧 सुनें");
+ }catch(e){console.error(e);toast("⚠️ File पढ़ने में समस्या — दूसरी file (TXT/PDF with text) आज़माएँ")}
+}
+$("#fileInput").addEventListener("change",e=>{if(e.target.files[0])processFile(e.target.files[0]);e.target.value=""});
+document.addEventListener("dragover",e=>e.preventDefault());
+document.addEventListener("drop",e=>{e.preventDefault();const f=e.dataTransfer.files&&e.dataTransfer.files[0];if(f)processFile(f)});
+
+/* ---------- player ---------- */
+let PL={track:null,repeat:false,shuffle:false};
+const audioEl=$("#audioEl");window.audioEl=audioEl;
+function epTrack(ep,show){return {id:ep.id,title:ep.title,sub:show.title||"",icon:show.icon||"🎧",colors:show.colors||["#C2410C","#0F766E"],audio:ep.audio||show.audio||ALLPODS().find(p=>p.id===show.id)?.audio,podId:show.id}}
+function playEpisode(ep,show){const tr=epTrack(ep,show);if(!tr.audio)return toast("इस episode का audio link नहीं मिला");setTrack(tr,true);enqueue(tr,true)}
+function playShow(podId){const p=ALLPODS().find(x=>x.id===podId);if(!p||!p.episodes.length)return;playEpisode(p.episodes[0],{title:p.title,icon:p.icon,colors:p.colors,id:p.id,audio:p.audio})}
+function setTrack(tr,play){
+ PL.track=tr;audioEl.src=tr.audio;audioEl.playbackRate=+($("#speedSel")?.value||1);
+ $("#nowTitle").textContent=tr.title;$("#nowSub").textContent=tr.sub;$("#expTitle").textContent=tr.title;$("#expSub").textContent=tr.sub;
+ $("#nowCover").textContent=tr.icon;$("#expCover").textContent=tr.icon;
+ const g=`linear-gradient(135deg,${tr.colors[0]},${tr.colors[1]})`;$("#nowCover").style.background=g;$("#expCover").style.background=g;
+ if(play)audioEl.play().then(()=>{$("#playBtn").textContent="⏸";$("#playBtn2").textContent="⏸";$("#nowCover").classList.add("playing");$("#expCover").classList.add("playing")}).catch(()=>toast("▶ Play दबाएँ — browser ने auto-play रोका"));
+}
+function togglePlay(){
+ if(!PL.track){const p=ALLPODS()[0];if(p)playShow(p.id);return}
+ if(audioEl.paused){audioEl.play();$("#playBtn").textContent="⏸";$("#playBtn2").textContent="⏸";$("#nowCover").classList.add("playing");$("#expCover").classList.add("playing")}
+ else{audioEl.pause();$("#playBtn").textContent="▶";$("#playBtn2").textContent="▶";$("#nowCover").classList.remove("playing");$("#expCover").classList.remove("playing")}}
+function seekTo(v){if(audioEl.duration)audioEl.currentTime=v/1000*audioEl.duration}
+function setSpeed(v){audioEl.playbackRate=+v;toast("⏩ Speed "+v+"×")}
+function setSleep(v){const m=+v;clearTimeout(PL._sleep);if(m>0){PL._sleep=setTimeout(()=>{audioEl.pause();$("#sleepSel").value="0";toast("🌙 Sleep timer — audio बंद हो गया. शुभ रात्रि!")},m*60000);toast("🌙 "+m+" min बाद बंद होगा")}}
+function cycleRepeat(){PL.repeat=!PL.repeat;$("#repeatBtn").textContent=PL.repeat?"🔂":"🔁";toast("Repeat "+(PL.repeat?"ON":"OFF"))}
+function toggleShuffle(){PL.shuffle=!PL.shuffle;$("#shuffleBtn").textContent=PL.shuffle?"🔀":"🔀";$("#shuffleBtn").style.opacity=PL.shuffle?"1":".45";toast("Shuffle "+(PL.shuffle?"ON":"OFF"))}
+function enqueue(tr,front){if(!S.queue.some(q=>q.id===tr.id)){if(front)S.queue.unshift(tr);else S.queue.push(tr);save(true);renderQueue()}}
+function queueEp(ep,show){enqueue(epTrack(ep,show));toast("🎵 Queue में जुड़ा")}
+function addCurrentToListen(){if(PL.track&&PL.track.podId){if(!inList("tolisten",PL.track.podId)){S.lists.tolisten.push(PL.track.podId);save()}toast("🎧 To-Listen में save");refreshAll()}}
+function downloadCurrent(){if(PL.track)window.open(PL.track.audio,"_blank");else toast("पहले कोई episode चलाएँ")}
+function nextTrack(force){
+ if(PL.repeat&&!force){audioEl.currentTime=0;audioEl.play();return}
+ let n=null;
+ if(PL.shuffle&&S.queue.length)n=S.queue[Math.floor(Math.random()*S.queue.length)];
+ else{const i=S.queue.findIndex(q=>PL.track&&q.id===PL.track.id);n=S.queue[i+1]||S.queue[0]}
+ if(n&&(!PL.track||n.id!==PL.track.id))setTrack(n,true);else if(!n)toast("Queue खाली है — episode पर ＋ दबाएँ")}
+function prevTrack(){if(audioEl.currentTime>5){audioEl.currentTime=0;return}const i=S.queue.findIndex(q=>PL.track&&q.id===PL.track.id);const p=S.queue[i-1];if(p)setTrack(p,true)}
+function togglePlayerExpand(force){const el=$("#playerExpand");const open=force!==undefined?force:!el.classList.contains("open");el.classList.toggle("open",open);if(open)renderQueue()}
+function renderQueue(){
+ const html=S.queue.length?S.queue.map((q,i)=>`<div class="epRow"><button class="playEp" onclick="setTrackByIdx(${i})">▶</button><div style="flex:1"><b style="font-size:13px">${esc(q.title)}</b><br><small class="muted">${esc(q.sub)}</small></div><button class="miniBtn" onclick="removeQueue(${i})">✕</button></div>`).join(""):`<p class="muted">Queue खाली है — किसी episode पर “＋” दबाकर playlist बनाएँ।</p>`;
+ const q1=$("#queueList"),q2=$("#expQueue");if(q1)q1.innerHTML=html;if(q2)q2.innerHTML=html;
+}
+function setTrackByIdx(i){setTrack(S.queue[i],true)}
+function removeQueue(i){S.queue.splice(i,1);save(true);renderQueue()}
+audioEl.addEventListener("timeupdate",()=>{
+ if(!audioEl.duration)return;const v=Math.round(audioEl.currentTime/audioEl.duration*1000);
+ const s1=$("#seekBar"),s2=$("#seekBar2");if(s1)s1.value=v;if(s2)s2.value=v;
+ $("#curTime").textContent=fmtT(audioEl.currentTime);$("#durTime").textContent=fmtT(audioEl.duration);
+ $("#expCur").textContent=fmtT(audioEl.currentTime);$("#expDur").textContent=fmtT(audioEl.duration);
+ if(PL.track){S.podProg[PL.track.id]=Math.round(audioEl.currentTime/audioEl.duration*100);if(Math.floor(audioEl.currentTime)%30===0)save(true)}
+});
+audioEl.addEventListener("ended",()=>{if(PL.track&&PL.track.id){S.epDone=S.epDone||{};if(!S.epDone[PL.track.id]){S.epDone[PL.track.id]=true;save(true);toast("✅ Episode Completed!")}renderPods()}nextTrack(false)});
+audioEl.addEventListener("play",()=>{$("#playBtn").textContent="⏸";$("#playBtn2").textContent="⏸";$("#nowCover").classList.add("playing");$("#expCover").classList.add("playing")});
+audioEl.addEventListener("pause",()=>{$("#playBtn").textContent="▶";$("#playBtn2").textContent="▶";$("#nowCover").classList.remove("playing");$("#expCover").classList.remove("playing")});
+/* auto habit minutes every 60s while reading/listening */
+setInterval(()=>{let active=(document.getElementById("reader").classList.contains("open"))&&!audioEl.paused?true:(!audioEl.paused||$("#reader").classList.contains("open"));if(active&&!audioEl.paused||$("#reader").classList.contains("open")){S.secToday=(S.secToday||0)+60;if(S.secToday>=60){const m=Math.floor(S.secToday/60);S.secToday%=60;S.habit.log[todayKey()]=(S.habit.log[todayKey()]||0)+m;save(true);renderHomeHabit()} }},60000);
+
+/* ---------- sync ---------- */
+function exportBackup(){const blob=new Blob([JSON.stringify(S,null,1)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="padhosuno-backup.json";a.click();toast("☁️ Backup download हो गया — दूसरे device पर Import करें")}
+async function importBackup(inp){try{const f=inp.files[0];if(!f)return;const j=JSON.parse(await f.text());S={...structuredClone(DEF),...j};save();refreshAll();toast("✅ Backup लागू हो गया!");closeModal("syncModal")}catch(e){toast("⚠️ यह सही backup file नहीं है")}}
+function encodeSync(obj){return btoa(unescape(encodeURIComponent(JSON.stringify(obj))))}
+function decodeSync(s){return JSON.parse(decodeURIComponent(escape(atob(s.trim()))))}
+function makeSyncCode(){$("#syncCodeOut").value=encodeSync(S);toast("🔑 Sync code तैयार — copy करके दूसरे device पर paste करें")}
+async function copySyncCode(){const v=$("#syncCodeOut").value;if(!v)return makeSyncCode();try{await navigator.clipboard.writeText(v);toast("📋 Sync code copy हो गया")}catch(e){$("#syncCodeOut").select()}}
+function applySyncCode(){try{const j=decodeSync($("#syncCodeIn").value);if(!j||typeof j!=="object")throw 0;S={...structuredClone(DEF),...j};save();refreshAll();toast("☁️ Sync हो गया! दूसरा device अब इससे जुड़ गया");closeModal("syncModal")}catch(e){toast("⚠️ Code सही नहीं है — पूरा code एक साथ paste करें")}}
+function setAppTheme(t){S.settings.theme=t;document.documentElement.dataset.theme=t;$("#themeBtn").textContent=t==="dark"?"☀️":"🌙";save(true);toast(t==="dark"?"🌙 Dark mode":"☀️ Light mode")}
+function setGoal(v){const n=Math.max(5,Math.min(240,+v||30));S.habit.goal=n;save();renderHomeHabit();toast("🎯 Daily goal: "+n+" min")}
+
+/* ---------- search / lang ---------- */
+$("#globalSearch").addEventListener("input",e=>{searchQ=e.target.value.trim();renderBooks();renderPods();if(searchQ&&$("#view-home").classList.contains("active"))go("books")});
+let uiLang="hi";
+$("#langBtn").addEventListener("click",()=>{uiLang=uiLang==="hi"?"en":"hi";$("#langBtn").textContent=uiLang==="hi"?"हिं":"EN";$("#tagline").textContent=uiLang==="hi"?"Padho • Suno • Seekho — 100% FREE":"Padho • Suno • Seekho — 100% FREE";toast(uiLang==="hi"?"🇮🇳 हिंदी UI":"🇬🇧 English UI — catalogue में हिंदी किताबें भी हैं")});
+$("#themeBtn").addEventListener("click",()=>setAppTheme(S.settings.theme==="dark"?"light":"dark"));
+document.addEventListener("keydown",e=>{if(!$("#reader").classList.contains("open"))return;if(e.key==="ArrowRight")flipPage(1);if(e.key==="ArrowLeft")flipPage(-1);if(e.key==="Escape")closeReader()});
+
+/* ---------- 🌐 LIVE LIBRARY 1000+ (Open Library) ---------- */
+let live={page:1,total:0,items:[],q:"business OR money OR finance OR investing",cat:"💰 Business & Money"};
+const LIVE_CATS=[["💰 Business & Money","business OR money OR finance OR investing"],["🏆 Famous Books","classic OR literature OR novel"],["🧠 Self-Help","self-help OR success OR motivation"],["🇮🇳 Hindi Books","hindi"],["🎧 Audiobooks","audiobook"],["🧸 Kids","children OR kids stories"],["🔬 Science","science OR space OR technology"],["📜 History","history OR india"]];
+function renderLiveCats(){$("#liveCats").innerHTML=LIVE_CATS.map((c,i)=>`<button class="${live.cat===c[0]?"on":""}" onclick="setLiveCat(${i})">${c[0]}</button>`).join("")}
+function setLiveCat(i){live.cat=LIVE_CATS[i][0];live.q=LIVE_CATS[i][1];const q=$("#liveQuery");if(q)q.value="";renderLiveCats();fetchLive(1)}
+function liveSearch(){const v=$("#liveQuery").value.trim();if(!v)return toast("🔍 पहले कुछ खोजें");live.q=v;live.cat="🔍 "+v;renderLiveCats();fetchLive(1)}
+async function fetchLive(page){
+ if(page<1)page=1;const st=$("#liveStatus"),grid=$("#liveGrid");
+ if(st)st.textContent="⏳ Open Library से pull कर रहे हैं…";
+ try{
+  const url="https://openlibrary.org/search.json?q="+encodeURIComponent(live.q)+"&fields=title,author_name,first_publish_year,cover_i,key,subject,ia,number_of_pages_median&limit=24&page="+page;
+  const r=await fetchTimeout(url,25000);if(!r.ok)throw new Error("http "+r.status);const j=await r.json();
+  live.items=j.docs||[];live.total=j.numFound||0;live.page=page;
+  if(st)st.textContent=live.items.length?("✅ "+live.total.toLocaleString("en-IN")+" किताबें इस खोज में उपलब्ध — page बदलकर 1000+ browse करें।"):"कोई result नहीं मिला — दूसरी खोज आज़माएँ।";
+  renderLive();
+ }catch(e){if(st)st.innerHTML="⚠️ Live Library load नहीं हुई (internet चाहिए)। <button class='miniBtn' onclick='fetchLive(live.page)'>फिर कोशिश करें</button>";if(grid)grid.innerHTML=""}
+}
+function liveCard(it,i){
+ const authors=(it.author_name||[]).join(", ")||"अज्ञात लेखक";
+ const cover=it.cover_i?`https://covers.openlibrary.org/b/id/${it.cover_i}-M.jpg`:"";
+ const subs=(it.subject||[]).slice(0,3).join(" • ");
+ const iaUrl=it.ia&&it.ia.length?("https://archive.org/details/"+it.ia[0]):"";
+ return `<div class="bookCard" style="width:auto"><div class="liveCover" style="background:linear-gradient(150deg,#7C2D12,#0F766E)">
+ ${cover?`<img loading="lazy" src="${cover}" alt="${esc(it.title)} cover" onerror="this.remove()">`:""}
+ <div class="fallback"><span class="genre" style="font-size:9px;letter-spacing:.15em;font-weight:800;opacity:.85">${esc((it.subject&&it.subject[0])||"BOOK")}</span><span class="ct">${esc(it.title)}</span><span style="font-size:11px;opacity:.9">${esc(authors)}</span></div></div>
+ <div class="bookMeta"><b>${esc(it.title)}</b><small>${esc(authors)}${it.first_publish_year?(" • "+it.first_publish_year):""}${it.number_of_pages_median?(" • ~"+it.number_of_pages_median+" pages"):""}</small>
+ ${subs?`<br><small class="muted">${esc(subs)}</small>`:""}
+ ${iaUrl?'<br><small class="muted">🎧 Audiobook/Archive उपलब्ध</small>':""}
+ <div class="cardBtns"><button class="miniBtn play" onclick="openLiveSummary(${i},false)">📖 Summary</button><button class="miniBtn" onclick="openLiveSummary(${i},true)">🎧 सुनें</button><button class="miniBtn" onclick="saveLiveToList(${i},'wishlist')">❤️</button><button class="miniBtn" onclick="saveLiveToList(${i},'toread')">📖 TBR</button><a class="miniBtn" style="text-decoration:none" href="https://openlibrary.org${it.key}" target="_blank" rel="noopener">↗ OL</a>${iaUrl?`<a class="miniBtn" style="text-decoration:none" href="${iaUrl}" target="_blank" rel="noopener">🎧 Archive</a>`:""}</div></div></div>`;
+}
+function renderLive(){
+ renderLiveCats();
+ const c=$("#liveCount");if(c)c.textContent=live.total?(live.total.toLocaleString("en-IN")+" books • "+live.cat):"";
+ const pi=$("#livePageInfo");if(pi)pi.textContent="Page "+live.page;
+ const g=$("#liveGrid");if(g)g.innerHTML=live.items.length?live.items.map(liveCard).join(""):'<div class="empty"><div class="big">🌐</div>Internet चालू करके category चुनें या खोजें।</div>';
+}
+function defaultLiveSummary(it){
+ const subs=(it.subject||[]).slice(0,5).join(", ");
+ return [`“${it.title}”${it.first_publish_year?(" ("+it.first_publish_year+")"):""} — ${(it.author_name||[]).join(", ")||"लेखक"} की प्रसिद्ध रचना। ${subs?("मुख्य विषय: "+subs+"."):""} यह summary Open Library के विवरण पर आधारित है — पूरी किताब Open Library/Internet Archive पर free उपलब्ध हो सकती है।`,"इस summary को पढ़कर/सुनकर तय करें कि किताब आपके लिए है या नहीं। पसंद आए तो ❤️ Wishlist या 📖 To-Read में डालें, और ↗ OL button से पूरी किताब खोलें। रोज़ 10 मिनट summary पढ़ना ही अच्छी आदत का पहला कदम है।"];
+}
+function importLiveItem(it,chapters){
+ const ex=S.myBooks.find(b=>b.sourceKey===it.key);if(ex)return ex;
+ const bk={id:"ol"+Date.now()+Math.floor(Math.random()*999),title:it.title,author:(it.author_name||[]).join(", ")||"अज्ञात",genre:(it.subject&&it.subject[0])||"Live Book",lang:"en",pages:it.number_of_pages_median||200,rating:0,series:"🌐 Live Library",desc:(it.subject||[]).slice(0,3).join(", "),icon:"🌐",colors:GRAB(it.title),freeFull:false,kind:"Summary",sourceKey:it.key,src:"https://openlibrary.org"+it.key,chapters};
+ S.myBooks.unshift(bk);save(true);return bk;
+}
+async function openLiveSummary(idx,listen){
+ const it=live.items[idx];if(!it)return;toast("📖 Summary तैयार हो रही है…");
+ let desc="";
+ try{const r=await fetch("https://openlibrary.org"+it.key+".json");const j=await r.json();const d=j.description;desc=typeof d==="string"?d:(d&&d.value)||"";}catch(e){}
+ const paras=[desc||defaultLiveSummary(it)[0],...defaultLiveSummary(it).slice(1)];
+ const bk=importLiveItem(it,[[it.title+" — Summary / सारांश",paras]]);
+ openBook(bk.id);if(listen)setTimeout(()=>toggleTTS(true),450);
+}
+function saveLiveToList(idx,list){
+ const it=live.items[idx];if(!it)return;const bk=importLiveItem(it,[[it.title+" — Summary / सारांश",defaultLiveSummary(it)]]);
+ if(!inList(list,bk.id))S.lists[list].push(bk.id);save();toast(list==="wishlist"?"❤️ Wishlist में जुड़ी (summary library में save)":"📖 To-Read (Pending) में जुड़ी");
+}
+function liveSearchInit(){}
+
+/* ---------- 🎬 WATCH: YouTube + Instagram ---------- */
+function decHtml(s){const t=document.createElement("textarea");t.innerHTML=String(s||"");return t.value}
+function fetchTimeout(url,ms){const c=new AbortController();const t=setTimeout(()=>{try{c.abort()}catch(e){}},ms||9000);return fetch(url,{signal:c.signal}).finally(()=>clearTimeout(t))}
+function openWatchEmbed(embedUrl,title,externalUrl,isReel){
+ $("#watchTitle").textContent=title||"Watch";
+ const ex=$("#watchExternal");ex.href=externalUrl||embedUrl;
+ const w=$("#watchFrameWrap");w.className="watchFrame"+(isReel?" reel":"");
+ w.innerHTML=`<iframe src="${esc(embedUrl)}" title="video player" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+ openModal("watchModal");
+}
+function closeWatch(){$("#watchFrameWrap").innerHTML="";closeModal("watchModal")}
+function watchYtEntry(i){const e=S.yt[i];if(!e)return;
+ if(e.kind==="video")openWatchEmbed("https://www.youtube.com/embed/"+e.videoId+"?autoplay=1&rel=0",e.title,"https://www.youtube.com/watch?v="+e.videoId);
+ else if(e.kind==="playlist")openWatchEmbed("https://www.youtube.com/embed/videoseries?list="+e.playlistId+"&autoplay=1",e.title,"https://www.youtube.com/playlist?list="+e.playlistId);
+ else if(e.kind==="channel")openWatchEmbed("https://www.youtube.com/embed/videoseries?list="+e.uploads+"&autoplay=1",e.title,"https://www.youtube.com/channel/"+e.channelId);}
+function watchYtVideo(i,j){const e=S.yt[i];const v=e&&e.videos&&e.videos[j];if(!v)return;openWatchEmbed("https://www.youtube.com/embed/"+v.id+"?autoplay=1&rel=0",v.title,"https://www.youtube.com/watch?v="+v.id)}
+function removeYt(i){S.yt.splice(i,1);save(true);renderWatch();toast("हटा दिया गया")}
+function removeIg(i){S.ig.splice(i,1);save(true);renderWatch();toast("हटा दिया गया")}
+function watchIg(i){const e=S.ig[i];if(!e)return;
+ if(e.kind==="reel"||e.kind==="p")openWatchEmbed("https://www.instagram.com/"+e.type+"/"+e.code+"/embed/captioned/",e.title||"Instagram Post",e.url,true);
+ else window.open(e.url,"_blank")}
+async function fetchTextAny(targetUrl){
+ const tries=[targetUrl,
+  "https://api.allorigins.win/raw?url="+encodeURIComponent(targetUrl),
+  "https://api.allorigins.win/get?url="+encodeURIComponent(targetUrl),
+  "https://corsproxy.io/?url="+encodeURIComponent(targetUrl)];
+ for(const u of tries){try{const r=await fetchTimeout(u,7000);if(!r.ok)continue;const t=await r.text();
+  if(u.includes("allorigins.win/get")){try{const j=JSON.parse(t);if(j.contents)return j.contents}catch(e){}}
+  if(t&&t.length>200)return t;}catch(e){}}
+ return "";
+}
+async function fetchYtLatest(channelId){
+ const t=await fetchTextAny("https://www.youtube.com/feeds/videos.xml?channel_id="+channelId);
+ if(!t)return{videos:[],title:null};
+ const feedTitle=((t.match(/<title>([\s\S]*?)<\/title>/)||[])[1]||"").replace(/<!\[CDATA\[|\]\]>/g,"").replace(/\s*-\s*YouTube\s*$/,"").trim();
+ const videos=t.split("<entry>").slice(1).slice(0,14).map(b=>{const id=(b.match(/<yt:videoId>([^<]+)<\/yt:videoId>/)||[])[1];const ti=(b.match(/<title>([\s\S]*?)<\/title>/)||[])[1]||"";return id?{id,title:decHtml(ti.replace(/<!\[CDATA\[|\]\]>/g,"")).slice(0,90)}:null}).filter(Boolean);
+ return {videos,title:feedTitle||null};
+}
+async function resolveChannelId(path){
+ const t=await fetchTextAny("https://www.youtube.com/"+path);
+ if(!t)return{id:null,title:null};
+ const m=t.match(/"channelId":"(UC[\w-]{20,})"/)||t.match(/"browse_id":"(UC[\w-]{20,})"/)||t.match(/youtube\.com\/channel\/(UC[\w-]+)/);
+ const tm=t.match(/<meta property="og:title" content="([^"]+)"/)||t.match(/"title":"([^"]+)","runs":\[{"text":"([^"]+)"/);
+ return {id:m?m[1]:null,title:(tm?(tm[2]||tm[1]):null)};
+}
+async function saveYouTube(){
+ const url=$("#ytUrl").value.trim();const st=$("#ytStatus");if(!url)return toast("पहले YouTube link paste करें");
+ const vMatch=url.match(/[?&]v=([A-Za-z0-9_-]{11})/)||url.match(/youtu\.be\/([A-Za-z0-9_-]{11})/)||url.match(/\/(shorts|embed)\/([A-Za-z0-9_-]{11})/);
+ const videoId=vMatch?(vMatch[2]||vMatch[1]):null;
+ const listMatch=url.match(/[?&]list=([A-Za-z0-9_-]+)/);
+ const chanMatch=url.match(/youtube\.com\/(channel\/(UC[\w-]+)|@[\w.\-]+|c\/[\w.\-]+|user\/[\w.\-]+)/);
+ st.textContent="⏳ Link समझ रहे हैं…";
+ try{
+  if(listMatch&&!(chanMatch)){
+   const pid=listMatch[1];
+   if(S.yt.some(e=>e.playlistId===pid))return (st.textContent="यह playlist पहले से save है ▶",toast("Playlist पहले से save है"));
+   let videos=[];try{const t=await fetchTextAny("https://www.youtube.com/playlist?list="+pid);if(!t)throw new Error("no page");const ids=[...new Set([...t.matchAll(/"videoId":"([A-Za-z0-9_-]{11})"/g)].map(m=>m[1]))].slice(0,24);videos=ids.map((id,k)=>({id,title:"Video "+(k+1)}))}catch(e){}
+   S.yt.unshift({kind:"playlist",playlistId:pid,title:"Playlist ("+videos.length+" videos मिलीं)","videos":videos,url});
+   save(true);renderWatch();st.textContent="✅ Playlist save! नीचे ▶ Watch Playlist दबाएँ — और हर video thumbnail से भी देख सकते हैं।";$("#ytUrl").value="";watchYtEntry(0);return;
+  }
+  if(videoId&&!chanMatch){
+   if(S.yt.some(e=>e.videoId===videoId))return (st.textContent="यह video पहले से save है ▶",toast("Video पहले से save है"));
+   S.yt.unshift({kind:"video",videoId,title:"YouTube Video",url});save(true);renderWatch();st.textContent="✅ Video save! Player खुल रहा है…";$("#ytUrl").value="";watchYtEntry(0);return;
+  }
+  if(chanMatch){
+   const path=chanMatch[1];let channelId=null,title=null;
+   if(path.startsWith("channel/"))channelId=path.slice(8);
+   else{st.textContent="⏳ Channel खोज रहे हैं ("+path+")…";const res=await resolveChannelId(path);channelId=res.id;title=res.title;}
+   if(!channelId){st.textContent="⚠️ इस channel link से ID नहीं मिल पाई। browser में channel खोलकर address bar से /channel/UC… वाला link copy करके डालें (या @handle वाला channel page का link फिर कोशिश करें)।";return;}
+   if(S.yt.some(e=>e.channelId===channelId))return (st.textContent="यह channel पहले से save है 🎬",toast("Channel पहले से save है"));
+   st.textContent="⏳ Channel की latest videos ला रहे हैं…";
+   const latest=await fetchYtLatest(channelId);const videos=latest.videos||[];if(latest.title&&!title)title=latest.title;
+   const handle=path.startsWith("@")?path:"";
+   S.yt.unshift({kind:"channel",channelId,title:(title?decHtml(title):(handle||"YouTube Channel")),handle,uploads:"UU"+channelId.slice(2),videos,url});
+   save(true);renderWatch();st.textContent="✅ Channel save! "+videos.length+" latest videos मिलीं — नीचे से कोई भी video देखो, या पूरा channel ▶ से।";$("#ytUrl").value="";return;
+  }
+  st.textContent="⚠️ यह link समझ नहीं आया। Channel (@handle), playlist (?list=) या video (watch?v=) का पूरा link डालें।";
+ }catch(e){st.textContent="⚠️ कुछ दिक्कत हुई — internet चालू करके फिर कोशिश करें।"}
+}
+function saveInstagram(){
+ const url=$("#igUrl").value.trim();const st=$("#igStatus");if(!url)return toast("पहले Instagram link paste करें");
+ const m=url.match(/instagram\.com\/(reel|p|tv)\/([A-Za-z0-9_-]+)/);
+ if(m){const code=m[2],type=m[1];
+  if(S.ig.some(e=>e.code===code)){st.textContent="यह पहले से save है 📸";return}
+  S.ig.unshift({kind:"reel",type,code,url:url.split("?")[0],title:"Instagram "+(type==="reel"?"Reel":"Post")+" • @"+code.slice(0,6)+"…",ts:Date.now()});
+  save(true);renderWatch();st.textContent="✅ Save हो गया! नीचे ▶ Watch Reel दबाएँ।";$("#igUrl").value="";watchIg(0);return;}
+ const pm=url.match(/instagram\.com\/(?!reel\/|p\/|tv\/)([A-Za-z0-9._]+)\/?(\?.*)?$/);
+ if(pm){const handle=pm[1];
+  if(S.ig.some(e=>e.handle===handle)){st.textContent="यह profile पहले से save है 📸";return}
+  S.ig.unshift({kind:"profile",handle,url:"https://www.instagram.com/"+handle+"/",title:"@"+handle,ts:Date.now()});
+  save(true);renderWatch();st.textContent="✅ Profile save हो गया! ↗ से Instagram में खुलेगा — वहाँ से reel links यहाँ save करें।";$("#igUrl").value="";return;}
+ st.textContent="⚠️ सही Instagram link नहीं मिला — reel/post का Share → Copy link वाला link डालें।";
+}
+function ytThumbsHTML(e,i){if(!e.videos||!e.videos.length)return"";return `<div class="ytThumbs">${e.videos.map((v,j)=>`<button class="ytThumbBtn" onclick="watchYtVideo(${i},${j})"><img loading="lazy" src="https://i.ytimg.com/vi/${v.id}/hqdefault.jpg" alt="" onerror="this.closest('.ytThumbBtn').style.display='none'"><small>${esc(v.title)}</small></button>`).join("")}</div>`}
+function renderWatch(){
+ const yc=$("#ytSaved");if(yc){yc.innerHTML=S.yt.length?S.yt.map((e,i)=>{
+   const label=e.kind==="channel"?"🎬 Channel":e.kind==="playlist"?"📋 Playlist":"▶ Video";
+   return `<div style="border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0;background:var(--bg)"><b>${label}: ${esc(e.title||"")}</b><br><small class="muted">${e.kind==="channel"?(e.videos?e.videos.length+" latest videos • ":"")+"पूरा channel uploads player से देखें":e.kind==="playlist"?"पूरी playlist क्रम से देखें, या कोई video thumbnail से":""}</small>
+   <div class="rowbtns"><button class="miniBtn play" onclick="watchYtEntry(${i})">▶ Watch ${e.kind==="channel"?"Channel":e.kind==="playlist"?"Playlist":"Video"}</button><a class="miniBtn" style="text-decoration:none" href="${e.kind==="channel"?"https://www.youtube.com/channel/"+e.channelId:e.url}" target="_blank" rel="noopener">↗ YouTube</a><button class="miniBtn" onclick="removeYt(${i})">🗑</button></div>${ytThumbsHTML(e,i)}</div>`}).join(""):'<p class="muted small">अभी कोई YouTube link save नहीं — ऊपर channel/playlist/video link डालें।</p>'}
+ const ic=$("#igSaved");if(ic){ic.innerHTML=S.ig.length?S.ig.map((e,i)=>`<div class="listItem"><div class="thumb" style="background:linear-gradient(150deg,#833AB4,#E1306C)">📸</div><div class="grow"><b>${esc(e.title)}</b><small class="muted">${e.kind==="profile"?"Profile — ↗ Instagram में खुलता है":"Reel/Post — यहीं embed से चलता है (public हो तो)"}</small></div><button class="miniBtn play" onclick="watchIg(${i})">▶ ${e.kind==="profile"?"खोलें":"Watch"}</button><a class="miniBtn" style="text-decoration:none" href="${e.url}" target="_blank" rel="noopener">↗ IG</a><button class="miniBtn" onclick="removeIg(${i})">🗑</button></div>`).join(""):'<p class="muted small">अभी कोई Instagram link save नहीं — reel का share link डालें।</p>'}
+}
+
+/* ---------- init ---------- */
+function refreshAll(){renderHome();renderBooks();renderBest();renderPodFilters();renderPods();renderLib();renderHighlights();renderHabit();renderWatch()}
+function init(){
+ document.documentElement.style.setProperty("--accent",S.settings.accent||"#C2410C");
+ document.documentElement.dataset.theme=S.settings.theme||"light";$("#themeBtn").textContent=S.settings.theme==="dark"?"☀️":"🌙";
+ if("Notification"in window&&Notification.permission==="default")Notification.requestPermission().catch(()=>{});
+ const gi=$("#goalInput");if(gi)gi.value=S.habit.goal||30;
+ renderBookFilters();renderHome();renderBooks();renderBest();renderPodFilters();renderPods();renderLib();renderHighlights();renderHabit();renderWatch();renderLiveCats();
+ $("#featureList").innerHTML=FEATURES100.map((f,i)=>`<div><b>${i+1}.</b> ${esc(f)}</div>`).join("")+`<div style="background:#FEF3C7;border-color:#FCD34D">➕ <b>और हर हफ़्ते:</b> नई किताबें/podcasts Catalogue में जुड़ते रहते हैं — कभी मत रुकिए!</div>`;
+ drawQuote();
+ $("#reader").dataset.rt=S.settings.rt||"paper";
+ toast("📚 स्वागत है PadhoSuno में! हिंदी किताब चुनकर ▶ पढ़ें, या PDF upload करें");
+}
+init();

@@ -1,0 +1,12 @@
+{
+  "name": "PadhoSuno — Books, Podcasts, Audiobooks",
+  "short_name": "PadhoSuno",
+  "description": "Free Hindi + English books, PDF reader, podcasts and audiobooks. No subscription.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#FBF6EC",
+  "theme_color": "#C2410C",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
