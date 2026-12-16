@@ -307,19 +307,23 @@
   <div class="nowCover" id="nowCover" onclick="togglePlayerExpand()">🎧</div>
   <div class="nowMeta" onclick="togglePlayerExpand()"><b id="nowTitle">PadhoSuno</b><small id="nowSub">🎧 BBC Hindi — अभी सुनें</small></div>
   <div class="playerCtrls">
-    <button onclick="prevTrack()">⏮</button><button class="playBig" id="playBtn" onclick="togglePlay()">▶</button><button onclick="nextTrack()">⏭</button>
-    <button onclick="cycleRepeat()" id="repeatBtn" title="Repeat">🔁</button><button onclick="toggleShuffle()" id="shuffleBtn" title="Shuffle">🔀</button>
+    <button onclick="prevTrack()" title="Pichhla"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M6 5h2.5v14H6zM19 5v14L9.5 12z"/></svg></button><button class="playBig" id="playBtn" onclick="togglePlay()"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button><button onclick="nextTrack()" title="Agla"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M15.5 5H18v14h-2.5zM5 5v14l9.5-7z"/></svg></button>
+    <button onclick="cycleRepeat()" id="repeatBtn" title="Repeat"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg></button><button onclick="toggleShuffle()" id="shuffleBtn" title="Shuffle"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M4 20L21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg></button>
   </div>
   <div class="seekWrap"><span id="curTime">0:00</span><input type="range" id="seekBar" min="0" max="1000" value="0" oninput="seekTo(this.value)"><span id="durTime">0:00</span></div>
+  <button id="dockSkip" onclick="seekBy(30)" title="30 sec aage">↻30</button>
+  <button id="dockClose" onclick="closeDock()" title="Band karein">✕</button>
+  <div id="dockProg"><i></i></div>
   <audio id="audioEl" preload="metadata"></audio>
 </div>
 <div id="playerExpand" class="sheet">
   <button class="closeX" onclick="togglePlayerExpand(false)">✕</button>
+  <button class="sheetMin" onclick="togglePlayerExpand(false)" title="Minimise">⌄</button>
   <div class="npTabs"><button id="npTabMain" class="on" onclick="npTab('main')">Now Playing</button><button id="npTabDetails" onclick="npTab('details')">Details</button><button id="npTabQueue" onclick="npTab('queue')">Queue</button></div>
   <div class="expandCover" id="expCover">🎧</div><h2 id="expTitle"></h2><p id="expSub" class="muted"></p>
   <div class="seekWrap wide"><span id="expCur">0:00</span><input type="range" id="seekBar2" min="0" max="1000" value="0" oninput="seekTo(this.value)"><span id="expDur">0:00</span></div>
   <div class="expCtrls">
-    <button onclick="prevTrack()">⏮</button><button onclick="seekBy(-20)" title="20 sec peeche">↺20</button><button class="playHuge" onclick="togglePlay()" id="playBtn2">▶</button><button onclick="seekBy(20)" title="20 sec aage">↻20</button><button onclick="nextTrack()">⏭</button>
+    <button onclick="prevTrack()">⏮</button><button onclick="seekBy(-20)" title="20 sec peeche">↺20</button><button class="playHuge" onclick="togglePlay()" id="playBtn2"><svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button><button onclick="seekBy(20)" title="20 sec aage">↻20</button><button onclick="nextTrack()">⏭</button>
   </div>
   <div class="npToolbar">
     <button id="npSleepBtn" onclick="cycleSleep()">🌙 Sleep</button>

@@ -313,7 +313,17 @@ body.minimal .hero{background:transparent;box-shadow:none;color:var(--ink);paddi
 body.minimal .hero:before{display:none}
 body.minimal .heroCard{margin-top:6px}
 /* ---- clean-up pass: no empty player, no cut buttons, Apple-square podcast art ---- */
-body.noTrack #playerBar{display:none}
+#playerBar{transition:transform .38s cubic-bezier(.3,.8,.3,1),opacity .3s}
+body.noTrack #playerBar{transform:translateY(170%);opacity:0;pointer-events:none}
+#dockProg{position:absolute;left:16px;right:16px;bottom:6px;height:3px;background:rgba(255,255,255,.18);border-radius:99px;overflow:hidden}
+#dockProg i{display:block;height:100%;width:0;background:#fff;border-radius:99px}
+#dockSkip{background:none;border:none;color:rgba(255,255,255,.85);font-weight:800;font-size:11px;padding:8px 4px;flex:none}
+#dockClose{background:none;border:none;color:rgba(255,255,255,.65);font-size:14px;padding:8px 6px;flex:none}
+#dockClose:hover{color:#fff}
+.sheetMin{position:absolute;top:14px;left:14px;width:39px;height:39px;border-radius:50%;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);color:#fff;font-size:21px;line-height:1;z-index:6}
+body.minimal .heroCard{display:none}
+body.minimal .hero h1{font-size:30px}
+body.minimal .secTitle{margin:24px 0 10px}
 body.noTrack{padding-bottom:96px}
 .podCover .ct{margin-top:auto;margin-bottom:2px}
 .podCover .cicon{top:auto;bottom:48px;right:14px;font-size:40px}
