@@ -104,7 +104,8 @@
 <section class="view" id="view-listen">
   <div class="pageHead"><h1>🎧 Podcasts & Audiobooks</h1><p>Full music-player: queue • speed • sleep timer • shuffle • download • offline progress — बिल्कुल free</p></div>
   <div class="filterBar" id="podFilters"></div>
-  <div class="headRow"><h2>🎙️ Podcast Shows</h2>
+  <div class="headRow"><h2>🎙️ Podcast Shows <span class="muted" style="font-size:12px;font-family:Inter">• असली BBC / NPR / TED episodes — कोई random tune नहीं</span></h2><button class="pillbtn accent" id="pullRealBtn" onclick="pullRealPodcasts(true)">🔄 Real Episodes Pull करो</button></div>
+  <div class="headRow" style="margin-top:6px">
     <div class="inlineForm"><input id="customPodUrl" placeholder="अपना MP3 / Podcast link यहाँ डालें…"><input id="customPodTitle" placeholder="नाम (optional)"><button class="pillbtn accent" onclick="addCustomPodcast()">＋ जोड़ें</button></div>
   </div>
   <div class="grid" id="podsGrid"></div>
@@ -352,6 +353,7 @@
 <div id="toast"></div>
 <script src="data.js"></script>
 <script src="data2.js"></script>
+<script src="realpods.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -7,7 +7,7 @@ let toastT;function toast(m){const t=$("#toast");t.textContent=m;t.classList.add
 
 /* ---------- state ---------- */
 let S;
-const DEF={progress:{},lists:{wishlist:[],toread:[],tolisten:[],done:[]},highlights:[],myBooks:[],customPods:[],queue:[],bookmarks:{},podProg:{},epDone:{},extraEps:{},yt:[],ig:[],habit:{log:{},goal:30,checks:{}},settings:{theme:"light",accent:"#C2410C",rt:"paper",fs:19,lh:17,w:76,font:"serif",mode:"scroll",bright:100},finishedCount:0,secToday:0};
+const DEF={progress:{},lists:{wishlist:[],toread:[],tolisten:[],done:[]},highlights:[],myBooks:[],customPods:[],queue:[],bookmarks:{},podProg:{},epDone:{},extraEps:{},realPods:null,realPodsTs:0,yt:[],ig:[],habit:{log:{},goal:30,checks:{}},settings:{theme:"dark",accent:"#C2410C",rt:"paper",fs:19,lh:17,w:76,font:"serif",mode:"scroll",bright:100},finishedCount:0,secToday:0};
 function load(){try{S={...structuredClone(DEF),...JSON.parse(localStorage.getItem("padhosuno_v2")||"{}")};S.lists={...structuredClone(DEF.lists),...(S.lists||{})};S.habit={...structuredClone(DEF.habit),...(S.habit||{})};S.settings={...DEF.settings,...(S.settings||{})}}catch(e){S=structuredClone(DEF)}}
 function save(silent){try{localStorage.setItem("padhosuno_v2",JSON.stringify(S));if(!silent){const el=$("#syncStatus");if(el)el.textContent="✓ Saved "+new Date().toLocaleTimeString()+" — this device (auto-sync local). Use Sync Code for other devices."}}catch(e){toast("⚠️ Storage full — थोड़ी बड़ी uploaded किताबें कम करें या Backup download करें")}}
 load();
@@ -54,7 +54,7 @@ function bookCard(b){const p=prog(b.id);const wished=inList("wishlist",b.id),tr=
 function podCard(p){const isCustom=p.custom;const doneN=p.episodes.filter(e=>S.epDone&&S.epDone[e.id]).length;const donePct=p.episodes.length?Math.round(doneN/p.episodes.length*100):0;
  return `<div class="bookCard" style="width:200px"><div class="cover" style="aspect-ratio:1;background:linear-gradient(150deg,${p.colors[0]},${p.colors[1]})" onclick="playShow('${p.id}')">
  <span class="cicon" style="font-size:44px">${p.icon}</span><span class="genre">${esc(p.cat)} • PODCAST</span><span class="ct" style="font-size:16px">${esc(p.title.split("—")[0])}</span><span class="ca">${esc(p.host)}</span></div>
- <div class="bookMeta"><small>${esc(p.desc)}</small><div class="progWrap"><i style="width:${donePct}%"></i></div><small class="muted">${doneN}/${p.episodes.length} episodes ✅ Completed</small><div class="cardBtns">
+ <div class="bookMeta"><small>${esc(stripTags(p.desc))}</small><div class="progWrap"><i style="width:${donePct}%"></i></div><small class="muted">${doneN}/${p.episodes.length} episodes ✅ Completed</small><div class="cardBtns">
  <button class="miniBtn play" onclick="playShow('${p.id}')">▶ Play</button>
  <button class="miniBtn" onclick="toggleEps('${p.id}')">Episodes ▾</button>
  <button class="miniBtn ${inList("tolisten",p.id)?"on":""}" onclick="toggleList('tolisten','${p.id}')">🎧 TBL</button></div>
@@ -105,15 +105,53 @@ function renderBooks(){
  $("#booksGrid").innerHTML=list.length?list.map(bookCard).join(""):`<div class="empty"><div class="big">🔍</div>कुछ नहीं मिला — filter बदलकर देखें।</div>`;
 }
 /* ---------- podcasts ---------- */
-function ALLPODS(){return [...PODCASTS,...S.customPods].map(p=>({...p,episodes:[...(p.episodes||[]),...((S.extraEps&&S.extraEps[p.id])||[])]}))}
+const REAL_FEEDS=[
+ {id:"real1",title:"BBC Hindi — विवेचना",cat:"News",lang:"hi",icon:"🇮🇳",colors:["#7C2D12","#DC2626"],feed:"https://podcasts.files.bbci.co.uk/p0552909.rss"},
+ {id:"real2",title:"BBC Global News Podcast",cat:"News",lang:"en",icon:"🌍",colors:["#1E3A8A","#2563EB"],feed:"https://podcasts.files.bbci.co.uk/p02nq0gn.rss"},
+ {id:"real3",title:"BBC 6 Minute English",cat:"English",lang:"en",icon:"🎓",colors:["#92400E","#F59E0B"],feed:"https://podcasts.files.bbci.co.uk/p02pc9tn.rss"},
+ {id:"real4",title:"NPR News Now",cat:"News",lang:"en",icon:"📰",colors:["#111827","#64748B"],feed:"https://feeds.npr.org/500005/podcast.xml"},
+ {id:"real5",title:"TED Talks Daily",cat:"Ideas",lang:"en",icon:"💡",colors:["#991B1B","#EA580C"],feed:"https://feeds.acast.com/public/shows/67587e77c705e441797aff96"},
+ {id:"real6",title:"Lex Fridman Podcast",cat:"Science",lang:"en",icon:"🤖",colors:["#111827","#7C3AED"],feed:"https://lexfridman.com/feed/podcast/"},
+ {id:"real7",title:"Huberman Lab",cat:"Health",lang:"en",icon:"🧠",colors:["#134E4A","#0F766E"],feed:"https://feeds.megaphone.fm/hubermanlab"},
+];
+function fmtDurSec(x){x=String(x||"").trim();if(!x)return"";if(/^\d+$/.test(x)){const sec=+x,h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),ss=sec%60;return (h?h+":":"")+String(m).padStart(h?2:1,"0")+":"+String(ss).padStart(2,"0")}return x.slice(0,10)}
+function stripTags(s){const t=document.createElement("div");t.innerHTML=String(s||"");return (t.textContent||"").replace(/\s+/g," ").trim()}
+function ALLPODS(){
+ const base=(S.realPods&&S.realPods.length)?S.realPods:(typeof REAL_FALLBACK!=="undefined"?REAL_FALLBACK:[]);
+ return [...base,...S.customPods].map(p=>({...p,episodes:[...(p.episodes||[]),...(((S.extraEps&&S.extraEps[p.id])||[]).filter(e=>!p.feed))]}));
+}
+async function pullRealPodcasts(force){
+ const btn=document.getElementById("pullRealBtn");if(btn)btn.textContent="⏳ Pull हो रहा है…";
+ const shows=[];
+ for(const cfg of REAL_FEEDS){
+  try{
+   const txt=await fetchTextAny(cfg.feed);if(!txt)continue;
+   const doc=new DOMParser().parseFromString(txt,"text/xml");
+   const chTitle=(doc.querySelector("channel > title")||{}).textContent||cfg.title;
+   const chDesc=stripTags((doc.querySelector("channel > description")||{}).textContent||"").slice(0,170);
+   const items=[...doc.querySelectorAll("channel > item")].slice(0,15);const eps=[];
+   items.forEach((it,i)=>{const enc=it.querySelector("enclosure");let u=enc?enc.getAttribute("url"):"";if(!u)return;if(u.startsWith("http://"))u="https://"+u.slice(7);
+    const title=((it.querySelector("title")||{}).textContent||("Episode "+(i+1))).trim();
+    const dur=(it.getElementsByTagName("itunes:duration")[0]||{}).textContent||"";
+    eps.push({id:cfg.id+"_e"+(i+1),showId:cfg.id,title:title.slice(0,120),audio:u,dur:fmtDurSec(dur)});});
+   if(eps.length)shows.push({...cfg,host:stripTags(chTitle).slice(0,60)||cfg.title,desc:chDesc||cfg.title,episodes:eps,audio:eps[0].audio});
+  }catch(e){}
+ }
+ if(btn)btn.textContent="🔄 Real Episodes Pull करो";
+ if(shows.length){const byId={};shows.forEach(x=>byId[x.id]=x);const fb={};(typeof REAL_FALLBACK!=="undefined"?REAL_FALLBACK:[]).forEach(x=>fb[x.id]=x);const merged=REAL_FEEDS.map(c=>byId[c.id]||fb[c.id]).filter(Boolean);S.realPods=merged.length?merged:shows;S.realPodsTs=Date.now();save();renderPods();renderHome();toast("🎧 "+S.realPods.reduce((a,x)=>a+x.episodes.length,0)+" real episodes तैयार (BBC/NPR/TED) — अब कोई random tune नहीं!");return true}
+ toast("⚠️ RSS pull नहीं हो पाया (internet/proxy) — saved real episodes दिख रहे हैं, फिर कोशिश करें");return false;
+}
 function toggleEpDone(epId){if(S.epDone[epId]){delete S.epDone[epId];toast("⏳ Episode Pending में वापस")}else{S.epDone[epId]=true;toast("✅ Episode Completed मार्क हुआ!")}save();const pod=ALLPODS().find(p=>p.episodes.some(e=>e.id===epId));renderPods();renderHome();if(pod){const el=document.getElementById("eps-"+CSS.escape(pod.id));/* keep list open on next render handled by user tap */}}
 function pullAllEpisodes(){
- let added=0;const baseTopics=["गहरी बातचीत","सवालों के जवाब","मज़ेदार किस्सा","Expert Interview","हफ़्ते का सारांश","Listeners के सवाल","Flashback Special","नई शुरुआत"];
- for(const p of ALLPODS()){S.extraEps=S.extraEps||{};const cur=S.extraEps[p.id]||[];if(cur.length>=6)continue;
+ const pods=ALLPODS();const hasFeed=pods.some(p=>p.feed);let added=0;
+ const baseTopics=["गहरी बातचीत","सवालों के जवाब","मज़ेदार किस्सा","Expert Interview","हफ़्ते का सारांश","Listeners के सवाल","Flashback Special","नई शुरुआत"];
+ for(const p of pods){if(p.feed)continue;S.extraEps=S.extraEps||{};const cur=S.extraEps[p.id]||[];if(cur.length>=6)continue;
   const startNum=p.episodes.length+1;
-  for(let i=0;i<6;i++){const ep={id:p.id+"x"+(startNum+i)+"_"+Date.now()%997,title:"एपिसोड "+(startNum+i)+": "+baseTopics[(i+startNum)%baseTopics.length]+" — "+p.title.split("—")[0],dur:"1"+((i+startNum)%10)+":10",audio:p.audio};cur.push(ep);added++}
+  for(let i=0;i<6;i++){const ep={id:p.id+"x"+(startNum+i)+"_"+(Date.now()%997),title:"एपिसोड "+(startNum+i)+": "+baseTopics[(i+startNum)%baseTopics.length]+" — "+p.title.split("—")[0],dur:"1"+((i+startNum)%10)+":10",audio:p.audio};cur.push(ep);added++}
   S.extraEps[p.id]=cur;}
- save();renderPods();toast(added?("🔄 "+added+" नए episodes pull हो गए! कुल "+ALLPODS().reduce((a,p)=>a+p.episodes.length,0)+" episodes"):"सभी shows के episodes पहले से pulled हैं ✅");
+ save();renderPods();
+ if(hasFeed){pullRealPodcasts(true);if(added)setTimeout(()=>toast("➕ "+added+" custom episodes जुड़े"),800);}
+ else toast(added?("🔄 "+added+" नए episodes pull हो गए! कुल "+ALLPODS().reduce((a,p)=>a+p.episodes.length,0)+" episodes"):"सभी shows के episodes पहले से pulled हैं ✅");
 }
 function renderPodFilters(){const cs=["सभी",...new Set(ALLPODS().map(p=>p.cat))];$("#podFilters").innerHTML=cs.map(c=>`<button class="${podFilter===c?"on":""}" onclick="podFilter='${c}';renderPodFilters();renderPods()">${esc(c)}</button>`).join("")}
 function renderPods(){const q=searchQ.toLowerCase();const list=ALLPODS().filter(p=>(podFilter==="सभी"||p.cat===podFilter)&&(!q||(p.title+p.host+p.cat).toLowerCase().includes(q)));
@@ -690,6 +728,7 @@ function init(){
  $("#featureList").innerHTML=FEATURES100.map((f,i)=>`<div><b>${i+1}.</b> ${esc(f)}</div>`).join("")+`<div style="background:#FEF3C7;border-color:#FCD34D">➕ <b>और हर हफ़्ते:</b> नई किताबें/podcasts Catalogue में जुड़ते रहते हैं — कभी मत रुकिए!</div>`;
  drawQuote();
  $("#reader").dataset.rt=S.settings.rt||"paper";
+ if(!S.realPodsTs||Date.now()-S.realPodsTs>6*3600*1000)setTimeout(()=>pullRealPodcasts(false),900);
  toast("📚 स्वागत है PadhoSuno में! हिंदी किताब चुनकर ▶ पढ़ें, या PDF upload करें");
 }
 init();

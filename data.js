@@ -85,7 +85,7 @@ const PODCASTS_RAW=[
 ["Focus Music & Stories","Deep Work FM","Music","both","पढ़ाई के लिए calm background + कहानियाँ।","🎼",7],
 ];
 const TOPICS_HI=["शुरुआत और आज़ादी","पहला कदम","गलती से सीख","रोज़ की आदत","दूसरों की कहानी","सवाल-जवाब","5 बेस्ट tips","हफ्ते का सार"];
-const PODCASTS=PODCASTS_RAW.map((p,i)=>({id:"p"+i,title:p[0],host:p[1],cat:p[2],lang:p[3],desc:p[4],icon:p[5],audio:"https://www.soundhelix.com/examples/mp3/SoundHelix-Song-"+p[6]+".mp3",colors:GRAB(p[0]),
+const PODCASTS=PODCASTS_RAW.map((p,i)=>({id:"p"+i,title:p[0],host:p[1],cat:p[2],lang:p[3],desc:p[4],icon:p[5],audio:"",colors:GRAB(p[0]),
  episodes:Array.from({length:6},(_,e)=>({id:"p"+i+"e"+e,showId:"p"+i,title:(p[3]==="en"?"Episode ":"एपिसोड ")+(e+1)+": "+TOPICS_HI[e%TOPICS_HI.length]+" — "+p[0].split("—")[0],dur:"1"+e+":24"}))}));
 
 /* Embedded readable texts (public-domain works, faithful retellings for the demo reader).
