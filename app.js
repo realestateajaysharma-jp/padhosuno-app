@@ -115,6 +115,7 @@ const REAL_FEEDS=[
  {id:"real7",title:"Huberman Lab",cat:"Health",lang:"en",icon:"🧠",colors:["#134E4A","#0F766E"],feed:"https://feeds.megaphone.fm/hubermanlab"},
 ];
 function fmtDurSec(x){x=String(x||"").trim();if(!x)return"";if(/^\d+$/.test(x)){const sec=+x,h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),ss=sec%60;return (h?h+":":"")+String(m).padStart(h?2:1,"0")+":"+String(ss).padStart(2,"0")}return x.slice(0,10)}
+function bbcHttps(u){if(!u)return u;if(u.includes("open.live.bbc.co.uk"))u=u.replace(/\/mediaset\/[^/]+\/proto\/http\//i,"/mediaset/audio-nondrm-download/proto/https/");if(u.startsWith("http://"))u="https://"+u.slice(7);return u}
 function stripTags(s){const t=document.createElement("div");t.innerHTML=String(s||"");return (t.textContent||"").replace(/\s+/g," ").trim()}
 function ALLPODS(){
  const base=(S.realPods&&S.realPods.length)?S.realPods:(typeof REAL_FALLBACK!=="undefined"?REAL_FALLBACK:[]);
@@ -130,7 +131,7 @@ async function pullRealPodcasts(force){
    const chTitle=(doc.querySelector("channel > title")||{}).textContent||cfg.title;
    const chDesc=stripTags((doc.querySelector("channel > description")||{}).textContent||"").slice(0,170);
    const items=[...doc.querySelectorAll("channel > item")].slice(0,15);const eps=[];
-   items.forEach((it,i)=>{const enc=it.querySelector("enclosure");let u=enc?enc.getAttribute("url"):"";if(!u)return;if(u.startsWith("http://"))u="https://"+u.slice(7);
+   items.forEach((it,i)=>{const enc=it.querySelector("enclosure");let u=enc?enc.getAttribute("url"):"";if(!u)return;u=bbcHttps(u);
     const title=((it.querySelector("title")||{}).textContent||("Episode "+(i+1))).trim();
     const dur=(it.getElementsByTagName("itunes:duration")[0]||{}).textContent||"";
     eps.push({id:cfg.id+"_e"+(i+1),showId:cfg.id,title:title.slice(0,120),audio:u,dur:fmtDurSec(dur)});});

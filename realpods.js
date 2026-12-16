@@ -12,27 +12,27 @@ const REAL_FALLBACK=[
   "episodes": [
    {
     "title": "पानीपत की पहली लड़ाई, जिसने रखी भारत में मुग़ल शासन की नींव",
-    "audio": "https://open.live.bbc.co.uk/mediaselector/6/redir/version/2.0/mediaset/audio-nondrm-download-rss-low/proto/http/vpid/p0nf1lsx.mp3",
+    "audio": "https://open.live.bbc.co.uk/mediaselector/6/redir/version/2.0/mediaset/audio-nondrm-download/proto/https/vpid/p0nf1lsx.mp3",
     "dur": "796",
     "id": "real1_e1",
     "showId": "real1"
    },
    {
     "title": "जब 400 से अधिक डाकुओं ने जयप्रकाश नारायण के सामने डाले हथियार",
-    "audio": "https://open.live.bbc.co.uk/mediaselector/6/redir/version/2.0/mediaset/audio-nondrm-download-rss-low/proto/http/vpid/p0ncql1l.mp3",
+    "audio": "https://open.live.bbc.co.uk/mediaselector/6/redir/version/2.0/mediaset/audio-nondrm-download/proto/https/vpid/p0ncql1l.mp3",
     "dur": "884",
     "id": "real1_e2",
     "showId": "real1"
    },
    {
     "title": "सऊदी अरब के शाह फ़ैसल को उनके भतीजे ने मारी थी गोली",
-    "audio": "https://open.live.bbc.co.uk/mediaselector/6/redir/version/2.0/mediaset/audio-nondrm-download-rss-low/proto/http/vpid/p0nbqn26.mp3",
+    "audio": "https://open.live.bbc.co.uk/mediaselector/6/redir/version/2.0/mediaset/audio-nondrm-download/proto/https/vpid/p0nbqn26.mp3",
     "dur": "886",
     "id": "real1_e3",
     "showId": "real1"
    }
   ],
-  "audio": "https://open.live.bbc.co.uk/mediaselector/6/redir/version/2.0/mediaset/audio-nondrm-download-rss-low/proto/http/vpid/p0nf1lsx.mp3",
+  "audio": "https://open.live.bbc.co.uk/mediaselector/6/redir/version/2.0/mediaset/audio-nondrm-download/proto/https/vpid/p0nf1lsx.mp3",
   "colors": [
    "#7C2D12",
    "#DC2626"
@@ -50,27 +50,27 @@ const REAL_FALLBACK=[
   "episodes": [
    {
     "title": "G20 wraps but AI and Ukraine divisions remain",
-    "audio": "https://open.live.bbc.co.uk/mediaselector/6/redir/version/2.0/mediaset/audio-nondrm-download-rss-low/proto/http/vpid/p0pth15r.mp3",
+    "audio": "https://open.live.bbc.co.uk/mediaselector/6/redir/version/2.0/mediaset/audio-nondrm-download/proto/https/vpid/p0pth15r.mp3",
     "dur": "1779",
     "id": "real2_e1",
     "showId": "real2"
    },
    {
     "title": "Russia and Ukraine begin largest prisoner exchange",
-    "audio": "https://open.live.bbc.co.uk/mediaselector/6/redir/version/2.0/mediaset/audio-nondrm-download-rss-low/proto/http/vpid/p0ptdd5f.mp3",
+    "audio": "https://open.live.bbc.co.uk/mediaselector/6/redir/version/2.0/mediaset/audio-nondrm-download/proto/https/vpid/p0ptdd5f.mp3",
     "dur": "1866",
     "id": "real2_e2",
     "showId": "real2"
    },
    {
     "title": "G20 summit overshadowed by Putin video call",
-    "audio": "https://open.live.bbc.co.uk/mediaselector/6/redir/version/2.0/mediaset/audio-nondrm-download-rss-low/proto/http/vpid/p0pt94hq.mp3",
+    "audio": "https://open.live.bbc.co.uk/mediaselector/6/redir/version/2.0/mediaset/audio-nondrm-download/proto/https/vpid/p0pt94hq.mp3",
     "dur": "1581",
     "id": "real2_e3",
     "showId": "real2"
    }
   ],
-  "audio": "https://open.live.bbc.co.uk/mediaselector/6/redir/version/2.0/mediaset/audio-nondrm-download-rss-low/proto/http/vpid/p0pth15r.mp3",
+  "audio": "https://open.live.bbc.co.uk/mediaselector/6/redir/version/2.0/mediaset/audio-nondrm-download/proto/https/vpid/p0pth15r.mp3",
   "colors": [
    "#1E3A8A",
    "#2563EB"
@@ -88,27 +88,27 @@ const REAL_FALLBACK=[
   "episodes": [
    {
     "title": "The future of Vietnam’s coffee",
-    "audio": "https://open.live.bbc.co.uk/mediaselector/6/redir/version/2.0/mediaset/audio-nondrm-download-rss-low/proto/http/vpid/p0psghlz.mp3",
+    "audio": "https://open.live.bbc.co.uk/mediaselector/6/redir/version/2.0/mediaset/audio-nondrm-download/proto/https/vpid/p0psghlz.mp3",
     "dur": "400",
     "id": "real3_e1",
     "showId": "real3"
    },
    {
     "title": "Is ignoring someone ever OK?",
-    "audio": "https://open.live.bbc.co.uk/mediaselector/6/redir/version/2.0/mediaset/audio-nondrm-download-rss-low/proto/http/vpid/p0pr6j7k.mp3",
+    "audio": "https://open.live.bbc.co.uk/mediaselector/6/redir/version/2.0/mediaset/audio-nondrm-download/proto/https/vpid/p0pr6j7k.mp3",
     "dur": "373",
     "id": "real3_e2",
     "showId": "real3"
    },
    {
     "title": "Is Gen Z getting less intelligent?",
-    "audio": "https://open.live.bbc.co.uk/mediaselector/6/redir/version/2.0/mediaset/audio-nondrm-download-rss-low/proto/http/vpid/p0ppzxv4.mp3",
+    "audio": "https://open.live.bbc.co.uk/mediaselector/6/redir/version/2.0/mediaset/audio-nondrm-download/proto/https/vpid/p0ppzxv4.mp3",
     "dur": "402",
     "id": "real3_e3",
     "showId": "real3"
    }
   ],
-  "audio": "https://open.live.bbc.co.uk/mediaselector/6/redir/version/2.0/mediaset/audio-nondrm-download-rss-low/proto/http/vpid/p0psghlz.mp3",
+  "audio": "https://open.live.bbc.co.uk/mediaselector/6/redir/version/2.0/mediaset/audio-nondrm-download/proto/https/vpid/p0psghlz.mp3",
   "colors": [
    "#92400E",
    "#F59E0B"
